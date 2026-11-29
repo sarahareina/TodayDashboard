@@ -54,6 +54,9 @@ li.headsup{color:var(--muted)}
 .didrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 @media (min-width:760px){.didrow{grid-template-columns:12rem 12rem 1fr;align-items:center}}
 #moodrow .moodrow{border:0;background:none;padding:0;margin:0}
+.applied li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(60,50,30,.07)}
+.appmain{flex:1;min-width:0}
+.appdate{white-space:nowrap}
 .hourchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%;justify-content:flex-end}
 .hourchips .gobtn{margin-left:0;font-size:.78rem;padding:4px 10px;min-width:38px}
 .hourchips .meta{margin-right:2px}
@@ -327,7 +330,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, checkin: true, moodsleep: true };
+let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -496,12 +499,12 @@ function render() {
     <div id="chatlinks"></div>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
-      ${[["daily", "Daily", ""], ["finances", "Finances", finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["meals", "Meals", ovenLeft() ? `<span class="count" title="Oven-only meals left">${ovenLeft()}</span>` : ""], ["mood", "Mood", ""]]
+      ${[["daily", "Daily", ""], ["finances", "Finances", finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["meals", "Meals", mealsLow() ? `<span class="count notify" title="Meals running low">${mealsLow()}</span>` : ""], ["mood", "Mood", ""]]
         .map(([k, label, badge]) => `<button role="tab" class="tab${TAB === k ? " active" : ""}" data-tab="${k}" aria-selected="${TAB === k}">${label}${badge}</button>`).join("")}
     </nav>
 
     <div class="tabpanel" data-panel="daily" ${TAB === "daily" ? "" : "hidden"}>
-      ${sec("checkin", "Mood", "", `<div id="moodrow"></div>`)}
+      ${sec("moodcheck", "Mood", "", `<div id="moodrow"></div>`)}
       <div id="onthisday"></div>
     ${sec("todos", "To-do", "", `
       <div class="tfilter" id="todoFilter"></div>
@@ -568,6 +571,7 @@ function render() {
     <div class="tabpanel" data-panel="jobsearch" ${TAB === "jobsearch" ? "" : "hidden"}>
       ${jobStats()}
     ${sec("jobs", `Job applications${activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""}`, "", `<div id="jobs"></div>`)}
+    ${(D.appList || []).length ? sec("applied", `Applied<span class="count">${D.appList.length}</span>`, "", appliedList()) : ""}
     </div>
 
     <div class="tabpanel" data-panel="meals" ${TAB === "meals" ? "" : "hidden"}>${mealsPanel()}</div>
@@ -575,7 +579,7 @@ function render() {
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderChatLinks(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderChatLinks(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => { if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key); OPEN[d.dataset.key] = d.open; saveOpen(); });
   });
@@ -1085,6 +1089,11 @@ function balancesStale() {
   return (parseIso(D.today) - parseIso(dates[dates.length - 1])) / 864e5 > 3;
 }
 
+function bindApplied() {
+  const b = document.getElementById("appliedMore");
+  if (b) b.onclick = () => { showAllApplied = !showAllApplied; render(); };
+}
+
 /* Job applications */
 const JOB_STATUSES = ["Phone screen", "Interviewing", "Offer", "On hold", "Applied", "Unsuccessful", "Withdrawn"];
 const JOB_CLASS = { Applied: "note", "Phone screen": "amber", Interviewing: "amber", Offer: "good", "On hold": "optional", Unsuccessful: "acct-income", Rejected: "acct-income", Withdrawn: "optional" };
@@ -1095,6 +1104,7 @@ let showClosedJobs = false, editingJob = null;
 function jobStats() {
   const jobs = D.jobs || [], today = parseIso(D.today);
   const week = (D.applications || []).filter(a => (today - parseIso(a)) / 864e5 < 7).length;
+  const month = (D.applications || []).filter(a => (today - parseIso(a)) / 864e5 < 30).length;
   const interviewing = jobs.filter(j => ["Phone screen", "Interviewing", "Offer"].includes(j.status)).length;
   return `<section class="ccbar jobstats" aria-label="Job search">
     <div class="eyebrow">Job search</div>
@@ -1103,7 +1113,24 @@ function jobStats() {
       <div><strong class="num">${interviewing}</strong><span class="meta">in phone screens or interviews</span></div>
       <div><strong class="num">${jobs.filter(j => j.status === "On hold").length}</strong><span class="meta">on hold</span></div>
     </div>
+    <div class="meta" style="margin-top:6px">${month} applied in the last 30 days · ${(D.applications || []).length} in total</div>
   </section>`;
+}
+
+// Every tailored CV is logged as an application (Applications tab). Newest first; roles further along show their status.
+let showAllApplied = false;
+function appliedList() {
+  const list = [...(D.appList || [])].sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+  const shown = showAllApplied ? list : list.slice(0, 10);
+  const statusFor = role => {
+    const lc = role.toLowerCase();
+    const j = (D.jobs || []).find(x => x.company && lc.includes(String(x.company).toLowerCase()));
+    return j ? `<span class="chip ${JOB_CLASS[j.status] || "note"}">${esc(j.status)}</span>` : "";
+  };
+  return `<ul class="plain applied">${shown.map(a => {
+    const parts = a.role.split(", "), company = parts.length > 1 ? parts.pop() : "", title = parts.join(", ");
+    return `<li><span class="appmain"><strong>${esc(company || title || "Application")}</strong>${company ? ` <span class="meta">${esc(title)}</span>` : ""}</span>${statusFor(a.role)}<span class="meta num appdate">${a.date ? fmtDue(parseIso(a.date)) : ""}</span></li>`;
+  }).join("")}</ul>${list.length > 10 ? `<button class="linkbtn subtle" id="appliedMore">${showAllApplied ? "Show fewer" : `Show all ${list.length}`}</button>` : ""}`;
 }
 
 // Role type and contract are picked from a list (suggestions plus anything used before), so tags stay consistent.
@@ -1414,7 +1441,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, checkin: { name: "Mood", days: 3 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
+  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
@@ -1514,6 +1541,8 @@ function renderInboxes() {
 /* ---------- Meals ---------- */
 // Meals show from their arrival date. Ones still on the way show as a single line.
 const mealsIn = () => (D.meals || []).filter(m => m.left > 0 && (!m.arrives || m.arrives <= D.today));
+// Badge only when fewer than 5 meals are left in total.
+const mealsLow = () => { const n = mealsIn().reduce((a, m) => a + m.left, 0); return n > 0 && n < 5 ? n : 0; };
 const ovenLeft = () => mealsIn().filter(m => m.oven).reduce((a, m) => a + m.left, 0);
 function mealsPanel() {
   const meals = mealsIn();
