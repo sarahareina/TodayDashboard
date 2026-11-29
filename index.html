@@ -53,6 +53,10 @@ li.headsup{color:var(--muted)}
 .dayswitch{font-size:.78rem;margin-right:4px;text-decoration:underline dotted;text-underline-offset:3px}
 .didrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 @media (min-width:760px){.didrow{grid-template-columns:12rem 12rem 1fr;align-items:center}}
+#moodrow .moodrow{border:0;background:none;padding:0;margin:0}
+.hourchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%;justify-content:flex-end}
+.hourchips .gobtn{margin-left:0;font-size:.78rem;padding:4px 10px;min-width:38px}
+.hourchips .meta{margin-right:2px}
 .mline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;flex-basis:100%}
 .mline + .mline{padding-top:6px;border-top:1px solid rgba(60,50,30,.07)}
 .mbarpair{display:flex;gap:3px;align-items:flex-end;width:100%;justify-content:center}
@@ -78,7 +82,7 @@ li.headsup{color:var(--muted)}
 .mhtrack{height:10px;background:var(--bg);border-radius:99px;overflow:hidden}
 .mhfill{height:100%;border-radius:99px}
 .moodempty{padding:16px 18px}
-@media (max-width:600px){.moodrow{flex-direction:column;align-items:stretch}.mline{flex-direction:column;align-items:stretch}.faces{justify-content:space-between}}
+@media (max-width:600px){.moodrow{flex-direction:column;align-items:stretch}.mline{flex-direction:column;align-items:stretch}.faces{justify-content:space-between}.hourchips{justify-content:space-between}.hourchips .gobtn{min-width:0;padding:4px 8px}}
 .gobtn{font-size:.72rem;padding:3px 9px;border-radius:99px;border:1px dashed var(--line);background:none;color:var(--muted);margin-left:6px;flex-shrink:0}
 .gobtn.on{border:1px solid transparent;background:var(--good-soft);color:var(--good);font-weight:600}
 .chip.hu{background:#ece6dc;color:var(--muted)}
@@ -323,7 +327,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true };
+let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, checkin: true, moodsleep: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -497,7 +501,7 @@ function render() {
     </nav>
 
     <div class="tabpanel" data-panel="daily" ${TAB === "daily" ? "" : "hidden"}>
-      <div id="moodrow"></div>
+      ${sec("checkin", "Mood", "", `<div id="moodrow"></div>`)}
       <div id="onthisday"></div>
     ${sec("todos", "To-do", "", `
       <div class="tfilter" id="todoFilter"></div>
@@ -1410,7 +1414,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
+  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, checkin: { name: "Mood", days: 3 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
@@ -1559,6 +1563,8 @@ function renderReview() {
     tiles.push(["Mood", `<span class="moodstat">${face(Math.round(avg), 24)}<strong>${moodName(avg)}</strong></span>`,
       `${moods.length} check-in${moods.length === 1 ? "" : "s"}${keys.length > 1 ? ` · best ${dayName(keys[0])}, lowest ${dayName(keys[keys.length - 1])}` : ""}`]);
   }
+  const sw = (D.sleep || []).filter(s => s.date >= from && s.date <= t && s.hours != null);
+  if (sw.length) { const ah = avgOf(sw.map(s => s.hours)), aq = avgOf(sw.filter(s => s.quality != null).map(s => s.quality)); tiles.push(["Sleep", `<strong class="num">${hoursLabel(ah)}</strong> <span class="meta">average</span>`, `${sw.length} night${sw.length === 1 ? "" : "s"} logged${aq !== null ? ` · mostly ${SLEEPQ[Math.round(aq)].toLowerCase()}` : ""}`]); }
   if (ens.length) { const ea = avgOf(ens.map(m => m.score)); tiles.push(["Energy", `<span class="moodstat">${battery(Math.round(ea), 24)}<strong>${energyName(ea)}</strong></span>`, `${ens.length} check-in${ens.length === 1 ? "" : "s"}`]); }
   // What you did
   const log = (D.dayLog || []).filter(x => x.date >= from && x.date <= t);
@@ -1602,7 +1608,7 @@ let moodSession = null; // the mood logged since the app was opened
 let energySession = null; // same for energy
 const ENERGY = [null,
   { name: "Flat", colour: "#9aa3ad" }, { name: "Low", colour: "#8597a8" }, { name: "Okay", colour: "#6b8ba6" },
-  { name: "Good", colour: "#4f7f9f" }, { name: "Buzzing", colour: "#2f6a8f" }];
+  { name: "Good", colour: "#4f7f9f" }, { name: "Energetic", colour: "#2f6a8f" }];
 function battery(level, size = 30) {
   const c = ENERGY[level].colour, w = 2.2 + (level - 1) * 3.2;
   return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><rect x="4" y="10" width="21" height="12" rx="3" fill="${c}14" stroke="${c}" stroke-width="1.6"/><rect x="25.5" y="13.5" width="2.5" height="5" rx="1" fill="${c}"/><rect x="6.5" y="12.5" width="${w}" height="7" rx="1.5" fill="${c}"/></svg>`;
@@ -1623,9 +1629,45 @@ function renderMoodRow() {
     <div class="mline"><span class="moodq">${energySession ? `Energy logged ${fmtTime(energySession.time)}` : "Energy?"}</span>
     <div class="faces">${[1, 2, 3, 4, 5].map(s => `<button class="facebtn${esel === s ? " on" : ""}${esel && esel !== s ? " dim" : ""}" data-energy="${s}" aria-label="Energy ${ENERGY[s].name}" aria-pressed="${esel === s}" title="${ENERGY[s].name}">${battery(s)}<span>${ENERGY[s].name}</span></button>`).join("")}</div></div>
   </section>`;
+  renderSleepLine(box.querySelector(".moodrow"));
   box.querySelectorAll("[data-mood]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.mood, "Mood"));
   box.querySelectorAll("[data-energy]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.energy, "Energy"));
   renderDayCheck();
+}
+
+/* Sleep: asked until both are logged for the night, then hidden until 5am the next day. */
+const SLEEPQ = [null, "Terrible", "Poor", "Okay", "Good", "Great"];
+const HOURS = [[4, "<5"], [5, "5"], [6, "6"], [7, "7"], [8, "8"], [9, "9+"]];
+let sleepTouched = false; // keeps the row visible after logging until the app is reopened
+function sleepDate() {
+  const hr = +new Date().toLocaleTimeString("en-GB", { timeZone: "Pacific/Auckland", hour: "2-digit", hour12: false }).slice(0, 2);
+  return hr < 5 ? plusDays(D.today, -1) : D.today;
+}
+function sleepFor(date) { return (D.sleep || []).find(s => s.date === date); }
+function hoursLabel(v) { return v >= 9 ? "9h+" : v <= 4 ? "<5h" : Math.round(v) + "h"; }
+function renderSleepLine(row) {
+  if (!row) return;
+  const date = sleepDate(), s = sleepFor(date) || {};
+  const done = s.quality != null && s.hours != null;
+  if (done && !sleepTouched) return;
+  const q = s.quality || 0, hrs = s.hours || 0;
+  const div = document.createElement("div");
+  div.className = "mline";
+  div.innerHTML = `<span class="moodq">${done ? `Slept ${hoursLabel(hrs)}, ${SLEEPQ[q].toLowerCase()}` : "How did you sleep?"}</span>
+    <div class="faces">${[1, 2, 3, 4, 5].map(n => `<button class="facebtn${q === n ? " on" : ""}${q && q !== n ? " dim" : ""}" data-sleepq="${n}" aria-label="Slept ${SLEEPQ[n]}" aria-pressed="${q === n}">${face(n)}<span>${SLEEPQ[n]}</span></button>`).join("")}</div>
+    <div class="hourchips"><span class="meta">Hours</span>${HOURS.map(([v, l]) => `<button class="gobtn${hrs === v ? " on" : ""}" data-sleeph="${v}" aria-pressed="${hrs === v}">${l}</button>`).join("")}</div>`;
+  const check = row.querySelector(".daycheck");
+  row.insertBefore(div, check || null);
+  const set = (field, value) => {
+    D.sleep = D.sleep || [];
+    let e = sleepFor(date);
+    if (!e) { e = { date, quality: null, hours: null }; D.sleep.push(e); }
+    const key = field === "Quality" ? "quality" : "hours", old = e[key];
+    e[key] = value; sleepTouched = true; renderMoodRow(); cacheData();
+    save("logSleep", [date, field, value], () => { e[key] = old; });
+  };
+  div.querySelectorAll("[data-sleepq]").forEach(b => b.onclick = () => set("Quality", +b.dataset.sleepq));
+  div.querySelectorAll("[data-sleeph]").forEach(b => b.onclick = () => set("Hours", +b.dataset.sleeph));
 }
 
 /* Day check-in: what you actually did. Today by default; switch to yesterday if you forgot. */
@@ -1686,7 +1728,7 @@ function moodName(v) { return MOODS[Math.min(5, Math.max(1, Math.round(v)))].nam
 function moodColour(v) { return MOODS[Math.min(5, Math.max(1, Math.round(v)))].colour; }
 function moodPanel() {
   const all = moodList(), en = energyList();
-  if (!all.length && !en.length) return `<div class="panel moodempty meta">Your mood and energy history builds up here as you log from the Daily tab.</div>`;
+  if (!all.length && !en.length && !(D.sleep || []).length) return `<div class="panel moodempty meta">Your mood and energy history builds up here as you log from the Daily tab.</div>`;
   const days = moodDays(), edays = moodDays(en), t = D.today;
   const eWeek = en.filter(m => m.date >= plusDays(t, -6)).map(m => m.score), eAvg = avgOf(eWeek);
   const inRange = (from, to) => all.filter(m => m.date >= from && m.date <= to).map(m => m.score);
@@ -1743,7 +1785,28 @@ function moodPanel() {
   const didRows = did.map(r => `<div class="didrow"><span>${esc(r.it)}</span><span class="meta">${r.recent} day${r.recent === 1 ? "" : "s"} in the last 30</span>
     <span class="meta">${r.on !== null && r.off !== null && r.n >= 3 ? `Mood ${moodName(r.on).toLowerCase()} on those days, ${moodName(r.off).toLowerCase()} otherwise` : "Mood comparison after 3 days"}${r.eon !== null && r.eoff !== null && r.en >= 3 ? `. Energy ${energyName(r.eon).toLowerCase()}, ${energyName(r.eoff).toLowerCase()} otherwise` : ""}</span></div>`).join("");
 
+  // Sleep: last 7 nights, and mood after shorter vs longer sleep.
+  const sl = (D.sleep || []).filter(s => s.hours != null || s.quality != null);
+  let sleepHtml = "";
+  if (sl.length) {
+    const wk = sl.filter(s => s.date >= plusDays(t, -6));
+    const avgH = avgOf(wk.filter(s => s.hours != null).map(s => s.hours)), avgQ = avgOf(wk.filter(s => s.quality != null).map(s => s.quality));
+    const sb = [];
+    for (let i = 6; i >= 0; i--) {
+      const d = plusDays(t, -i), s = sleepFor(d);
+      const label = i === 0 ? "Today" : parseIso(d).toLocaleDateString("en-NZ", { weekday: "short" });
+      sb.push(`<div class="mbar" title="${s && s.hours != null ? hoursLabel(s.hours) : "No hours"}${s && s.quality ? ", " + SLEEPQ[s.quality].toLowerCase() : ""}">
+        <div class="mbartrack">${s && s.hours != null ? `<div class="mbarfill" style="height:${Math.min(100, (s.hours / 10) * 100)}%;background:${s.quality ? MOODS[s.quality].colour : "#9aa3ad"}"></div>` : ""}</div>
+        <span class="meta">${s && s.hours != null ? hoursLabel(s.hours) : label}</span></div>`);
+    }
+    const longer = sl.filter(s => s.hours >= 7 && days[s.date]).map(s => days[s.date]), shorter = sl.filter(s => s.hours != null && s.hours < 7 && days[s.date]).map(s => days[s.date]);
+    const cmp = longer.length >= 3 && shorter.length >= 3 ? `Mood ${moodName(avgOf(longer)).toLowerCase()} after 7+ hours, ${moodName(avgOf(shorter)).toLowerCase()} after less` : "Mood comparison after 3 nights of each";
+    sleepHtml = sec("moodsleep", "Sleep", "", `<div class="jobnums" style="margin-bottom:10px"><div><strong class="num">${avgH !== null ? hoursLabel(avgH) : "–"}</strong><span class="meta">average, last 7 nights</span></div><div><strong>${avgQ !== null ? SLEEPQ[Math.round(avgQ)] : "–"}</strong><span class="meta">sleep quality</span></div></div>
+      <div class="mbars">${sb.join("")}</div><div class="meta" style="margin-top:8px">Bar height is hours; colour is how well you slept. ${cmp}.</div>`);
+  }
+
   return strip
+    + sleepHtml
     + (didRows ? sec("moodwhat", "What you did", "", didRows) : "")
     + sec("moodweek", "Last 7 days", "", `<div class="mbars">${bars.join("")}</div><div class="mlegend meta"><span><i style="background:${MOODS[4].colour}"></i>Mood</span><span><i style="background:${ENERGY[4].colour}"></i>Energy</span></div>`)
     + sec("moodmonth", "Last 30 days", "", `<div class="mcells">${cells.join("")}</div><div class="mlegend meta">${[1, 2, 3, 4, 5].map(s => `<span><i style="background:${MOODS[s].colour}"></i>${MOODS[s].name}</span>`).join("")}</div><div class="meta" style="margin-top:4px">Colours show mood.</div>`)
@@ -1805,7 +1868,7 @@ if (APP) {
   // Save what's on screen when the app is put away, and update when it's opened again after a few minutes.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") cacheData();
-    else if (Date.now() - (loadApp.last || 0) > 3 * 60 * 1000) { moodSession = null; energySession = null; loadApp(false); }
+    else if (Date.now() - (loadApp.last || 0) > 3 * 60 * 1000) { moodSession = null; energySession = null; sleepTouched = false; loadApp(false); }
   });
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
