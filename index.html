@@ -41,6 +41,10 @@ li.headsup{color:var(--muted)}
 .mealleft{color:var(--muted);font-size:.85rem;white-space:nowrap}
 .oventag{margin-left:4px;color:#b5523f;background:#b5523f1f}
 .atebtn{font-size:.8rem;padding:4px 10px;white-space:nowrap}
+#chatlinks{display:flex;flex-wrap:wrap;gap:6px;margin-top:-8px}
+#chatlinks:empty{display:none}
+.chatlink{display:inline-flex;align-items:center;gap:5px;font-size:.78rem;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--fg);text-decoration:none;background:var(--surface)}
+.chatlink:hover{border-color:var(--accent);color:var(--accent)}
 .reviewgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
 .rtile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;align-content:start}
 .rval{font-size:1.25rem}
@@ -480,6 +484,7 @@ function render() {
       </div>
       <div class="hbtns"><button class="hicon" id="expandAll" aria-label="Expand all" title="Expand all"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/></svg></button><button class="hicon" id="collapseAll" aria-label="Collapse all" title="Collapse all"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><button class="hicon" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg></button></div>
     </header>
+    <div id="chatlinks"></div>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
       ${[["daily", "Daily", ""], ["finances", "Finances", finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["meals", "Meals", ovenLeft() ? `<span class="count" title="Oven-only meals left">${ovenLeft()}</span>` : ""], ["mood", "Mood", ""]]
@@ -561,7 +566,7 @@ function render() {
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderChatLinks(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => { if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key); OPEN[d.dataset.key] = d.open; saveOpen(); });
   });
@@ -1527,6 +1532,12 @@ function bindMeals() {
     call("eatMeal", m.id, -1).catch(err => { m.left++; render(); toast("Couldn't save: " + (err.message || err), true); });
     undoToast("Ate " + m.name, () => { m.left++; render(); cacheData(); call("eatMeal", m.id, 1).catch(() => {}); });
   });
+}
+
+/* Quick links to Claude chats. Add a row to the Settings tab: Key "chat|<name>", Value the chat's link. */
+function renderChatLinks() {
+  const links = Object.keys(D.settings || {}).filter(k => k.startsWith("chat|") && /^https:\/\//.test(D.settings[k]));
+  $("chatlinks").innerHTML = links.length ? links.map(k => `<a class="chatlink" href="${esc(D.settings[k])}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>${esc(k.slice(5))}</a>`).join("") : "";
 }
 
 /* ---------- Last 7 days (rolling review) ---------- */
