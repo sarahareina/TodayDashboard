@@ -36,6 +36,11 @@ header{display:flex;flex-wrap:nowrap;gap:12px;align-items:flex-start;justify-con
 header > div:first-child{min-width:0}
 .nowline{font-size:1.05rem;font-weight:500}
 li.headsup{color:var(--muted)}
+.meals li.meal{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
+.mealname{flex:1;min-width:0}
+.mealleft{color:var(--muted);font-size:.85rem;white-space:nowrap}
+.oventag{margin-left:4px;color:#b5523f;background:#b5523f1f}
+.atebtn{font-size:.8rem;padding:4px 10px;white-space:nowrap}
 .moodrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px}
 .moodq{font-weight:600;font-size:.95rem}
 .faces{display:flex;gap:4px}
@@ -238,6 +243,10 @@ ul.plain li{display:flex;gap:10px;align-items:center}
 .sec .ccbar .eyebrow:first-child{display:none}
 .tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tab{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 14px;font-family:var(--display);font-weight:600;color:var(--muted);white-space:nowrap}
+.tabs{scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tshort{display:none}
+@media (max-width:600px){.tlong{display:none}.tshort{display:inline}.tabs{gap:0}.tab{padding:10px 8px;font-size:.92rem}.tab .count,.tab .notify{margin-left:4px}}
 .tab.active{color:var(--fg);border-bottom-color:var(--accent)}
 .tabpanel{display:grid;gap:20px}
 .finhead{display:flex;gap:8px;align-items:center}
@@ -297,7 +306,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true };
+let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -465,7 +474,7 @@ function render() {
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
-      ${[["daily", "Daily", ""], ["finances", "Finances", finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", "Job search", activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["mood", "Mood", ""]]
+      ${[["daily", "Daily", ""], ["finances", "Finances", finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["meals", "Meals", ovenLeft() ? `<span class="count" title="Oven-only meals left">${ovenLeft()}</span>` : ""], ["mood", "Mood", ""]]
         .map(([k, label, badge]) => `<button role="tab" class="tab${TAB === k ? " active" : ""}" data-tab="${k}" aria-selected="${TAB === k}">${label}${badge}</button>`).join("")}
     </nav>
 
@@ -538,10 +547,12 @@ function render() {
     ${sec("jobs", `Job applications${activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""}`, "", `<div id="jobs"></div>`)}
     </div>
 
+    <div class="tabpanel" data-panel="meals" ${TAB === "meals" ? "" : "hidden"}>${mealsPanel()}</div>
+
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderMoodRow(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderMoodRow(); bindMeals(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => { if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key); OPEN[d.dataset.key] = d.open; saveOpen(); });
   });
@@ -1380,7 +1391,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, dance: { name: "Upcoming dance events", days: 30 },
+  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
@@ -1474,6 +1485,38 @@ function renderInboxes() {
       const v = e.target.checked; x.done = v;
       save("setInbox", [x.account, v], () => { x.done = !v; });
     };
+  });
+}
+
+/* ---------- Meals ---------- */
+// Meals show from their arrival date. Ones still on the way show as a single line.
+const mealsIn = () => (D.meals || []).filter(m => m.left > 0 && (!m.arrives || m.arrives <= D.today));
+const ovenLeft = () => mealsIn().filter(m => m.oven).reduce((a, m) => a + m.left, 0);
+function mealsPanel() {
+  const meals = mealsIn();
+  const coming = {};
+  (D.meals || []).filter(m => m.left > 0 && m.arrives && m.arrives > D.today).forEach(m => { coming[m.arrives] = (coming[m.arrives] || 0) + m.left; });
+  const comingLine = Object.keys(coming).sort().map(d => `${coming[d]} arriving ${parseIso(d).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" })}`).join(" · ");
+  if (!meals.length) return `<div class="panel moodempty meta">${comingLine ? comingLine + "." : "No meals in yet. Send Claude a screenshot or list of your order and they'll show here."}</div>`;
+  const total = meals.reduce((a, m) => a + m.left, 0), oven = ovenLeft();
+  const row = m => `<li class="meal"><span class="mealname">${esc(m.name)}${m.oven ? ` <span class="tchip oventag">Oven</span>` : ""}</span>
+    <span class="num mealleft">${m.left} left</span>
+    <button class="atebtn" data-ate="${esc(m.id)}">Ate one</button></li>`;
+  const ovenList = meals.filter(m => m.oven), other = meals.filter(m => !m.oven);
+  return `<section class="ccbar jobstats" aria-label="Meals summary"><div class="eyebrow">Meals</div><div class="jobnums">
+      <div><strong class="num">${total}</strong><span class="meta">meals left</span></div>
+      <div><strong class="num">${oven}</strong><span class="meta">oven only, for nights at home</span></div></div>
+      ${comingLine ? `<div class="meta" style="margin-top:6px">${comingLine}</div>` : ""}</section>`
+    + sec("meallist", "What's in", "", (ovenList.length ? `<div class="eyebrow">Oven only</div><ul class="plain meals">${ovenList.map(row).join("")}</ul>` : "")
+      + (other.length ? `<div class="eyebrow" style="${ovenList.length ? "margin-top:12px" : ""}">Anytime</div><ul class="plain meals">${other.map(row).join("")}</ul>` : ""));
+}
+function bindMeals() {
+  document.querySelectorAll("[data-ate]").forEach(b => b.onclick = () => {
+    const m = (D.meals || []).find(x => x.id === b.dataset.ate);
+    if (!m) return;
+    m.left--; render(); cacheData();
+    call("eatMeal", m.id, -1).catch(err => { m.left++; render(); toast("Couldn't save: " + (err.message || err), true); });
+    undoToast("Ate " + m.name, () => { m.left++; render(); cacheData(); call("eatMeal", m.id, 1).catch(() => {}); });
   });
 }
 
