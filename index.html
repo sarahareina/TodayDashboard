@@ -37,7 +37,7 @@ header > div:first-child{min-width:0}
 .nowline{font-size:1.05rem;font-weight:500}
 li.headsup{color:var(--muted)}
 .chip.hu{background:#ece6dc;color:var(--muted)}
-li.headsup .calt{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+li.headsup{font-size:.88rem;font-style:italic}
 .otd.headsup{color:var(--muted)}
 .hbtns .hicon{width:34px;height:34px;padding:0;display:inline-grid;place-items:center;border-radius:8px;color:var(--muted)}
 .hbtns .hicon:hover{color:var(--accent)}
@@ -455,7 +455,7 @@ function render() {
       </form>`)}
 
     ${sec("today", "Today", "", `<div id="calToday"></div>`)}
-    ${sec("upcoming", "Upcoming events", "", `<div class="meta">Next 7 days</div><div id="calUpcoming"></div>`)}
+    ${sec("upcoming", "Coming up", "", `<div class="meta">Next 7 days</div><div id="calUpcoming"></div>`)}
     ${sec("dance", "Upcoming dance events", "", `<div class="meta">Next 30 days</div><div id="calDance"></div>`)}
     ${sec("renewals", `Renewals${renewalsDue() ? `<span class="notify" title="Renewals coming up">${renewalsDue()}</span>` : ""}`, "", `<div id="renewals"></div>`)}
     ${sec("birthdays", `Birthdays and anniversaries${birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""}`, "", `<div id="birthdays"></div>`)}
@@ -969,7 +969,7 @@ function fmtTime(t) {
 }
 function headsUpLine(e) {
   const until = e.until && e.until !== D.today ? ` <span class="meta">until ${parseIso(e.until).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" })}</span>` : "";
-  return `<li class="headsup"><span class="calt">Heads up</span><span class="calbody">${esc(e.title)}${until}</span></li>`;
+  return `<li class="headsup"><span class="calt"></span><span class="calbody">${esc(e.title)}${until}</span></li>`;
 }
 function eventLine(e) {
   if (e.headsUp) return headsUpLine(e);
@@ -984,9 +984,10 @@ function renderCalendar() {
   if (!$("calToday")) return;
   if (!D.cal) { ["calToday", "calUpcoming", "calDance"].forEach(id => { $(id).innerHTML = `<div class="meta">Loading…</div>`; }); return; }
   const hu = D.cal.headsUp || [];
-  $("calToday").innerHTML = (D.cal.today.length ? `<ul class="plain cal">${D.cal.today.map(eventLine).join("")}</ul>` : `<div class="meta">Nothing scheduled for today.</div>`)
-    + (hu.length ? `<ul class="plain cal">${hu.map(headsUpLine).join("")}</ul>` : "");
-  $("calUpcoming").innerHTML = D.cal.upcoming.length ? eventsByDay(D.cal.upcoming) : "";
+  $("calToday").innerHTML = D.cal.today.length ? `<ul class="plain cal">${D.cal.today.map(eventLine).join("")}</ul>` : `<div class="meta">Nothing scheduled for today.</div>`;
+  // Heads-ups (titles starting with ~) live here, quietly: what's on now first, then later ones on their day.
+  $("calUpcoming").innerHTML = (hu.length ? `<div class="calday"><div class="eyebrow">On now</div><ul class="plain cal">${hu.map(headsUpLine).join("")}</ul></div>` : "")
+    + (D.cal.upcoming.length ? eventsByDay(D.cal.upcoming) : "");
   $("calDance").innerHTML = D.cal.dance.length ? eventsByDay(D.cal.dance) : "";
 }
 
@@ -1260,7 +1261,6 @@ function renderOnThisDay() {
   (D.birthdays || []).forEach(b => { if (b.date && nextBirthday(b.date).getTime() === today.getTime()) items.push(`<span class="otd"><span class="chip amber">${b.type === "Anniversary" ? "Anniversary" : "Birthday"}</span>${esc(b.name)}</span>`); });
   (D.renewals || []).forEach(r => { if (r.due === D.today) items.push(`<span class="otd"><span class="chip optional">Renewal</span>${esc(r.name)}</span>`); });
   ((D.cal && D.cal.today) || []).forEach(e => items.push(`<span class="otd"><span class="chip note">${e.allDay ? "All day" : fmtTime(e.start)}</span>${esc(e.title)}</span>`));
-  ((D.cal && D.cal.headsUp) || []).forEach(e => items.push(`<span class="otd headsup"><span class="chip hu">Heads up</span>${esc(e.title)}</span>`));
   box.innerHTML = items.length ? `<section class="otdstrip" aria-label="On this day"><span class="eyebrow">Today</span>${items.join("")}</section>` : "";
 }
 
@@ -1326,7 +1326,7 @@ function renderCategories() {
    suggestion shows at a time; "No" snoozes it, "Hide it" hides the section (restorable at the bottom). */
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
-  rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Upcoming events", days: 14 },
+  rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
   checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
