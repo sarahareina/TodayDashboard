@@ -36,6 +36,8 @@ header{display:flex;flex-wrap:nowrap;gap:12px;align-items:flex-start;justify-con
 header > div:first-child{min-width:0}
 .nowline{font-size:1.05rem;font-weight:500}
 li.headsup{color:var(--muted)}
+.gobtn{font-size:.72rem;padding:3px 9px;border-radius:99px;border:1px dashed var(--line);background:none;color:var(--muted);margin-left:6px;flex-shrink:0}
+.gobtn.on{border:1px solid transparent;background:var(--good-soft);color:var(--good);font-weight:600}
 .chip.hu{background:#ece6dc;color:var(--muted)}
 li.headsup{font-size:.88rem;font-style:italic}
 .otd.headsup{color:var(--muted)}
@@ -152,6 +154,10 @@ ul.plain li{display:flex;gap:10px;align-items:center}
 .jobnums strong{font-family:var(--display);font-size:1.6rem;line-height:1.1}
 .job{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .jobmain{min-width:0;flex:1}
+@media (min-width:760px){
+  .jobrow .jobmain{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+  .jobrow .jobtags{margin:0}
+}
 .jobside{display:flex;gap:8px;align-items:center}
 .chipselect{font-size:.78rem;font-weight:600;border-radius:99px;padding:3px 8px;border-color:transparent}
 .chipselect.note{background:var(--accent-soft);color:var(--accent)}
@@ -434,7 +440,7 @@ function render() {
         <div class="nowline"><span id="clock" class="num"></span><span id="weather"></span></div>
         <div id="suggest"></div>
       </div>
-      <div class="hbtns"><button class="hicon" id="expandAll" aria-label="Expand all" title="Expand all"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg></button><button class="hicon" id="collapseAll" aria-label="Collapse all" title="Collapse all"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l5 5 5-5M7 20l5-5 5 5"/></svg></button><button class="hicon" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg></button></div>
+      <div class="hbtns"><button class="hicon" id="expandAll" aria-label="Expand all" title="Expand all"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/></svg></button><button class="hicon" id="collapseAll" aria-label="Collapse all" title="Collapse all"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></button><button class="hicon" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg></button></div>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
@@ -971,8 +977,23 @@ function headsUpLine(e) {
   const until = e.until && e.until !== D.today ? ` <span class="meta">until ${parseIso(e.until).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" })}</span>` : "";
   return `<li class="headsup"><span class="calt"></span><span class="calbody">${esc(e.title)}${until}</span></li>`;
 }
-function eventLine(e) {
+// Dance events you're going to also show in Today, the strip and Coming up. Saved in Settings.
+const goingKey = e => "going|" + e.date + "|" + e.title;
+const isGoing = e => !!(D.settings && D.settings[goingKey(e)] === "yes");
+function goingDance(from, to) {
+  return ((D.cal && D.cal.dance) || []).filter(e => isGoing(e) && e.date >= from && e.date <= to).map(e => ({ ...e, labels: [] }));
+}
+function plusDays(iso, n) {
+  const d = parseIso(iso); d.setDate(d.getDate() + n);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function byTime(a, b) { return a.date.localeCompare(b.date) || (a.allDay ? "" : a.start).localeCompare(b.allDay ? "" : b.start); }
+function eventLine(e, i) {
   if (e.headsUp) return headsUpLine(e);
+  if (e.danceIdx !== undefined) {
+    const on = isGoing(e);
+    return `<li><span class="calt num">${e.allDay ? "All day" : fmtTime(e.start)}</span><span class="calbody">${esc(e.title)}${e.location ? ` <span class="meta">${esc(e.location)}</span>` : ""}</span>${(e.labels || []).map(l => `<span class="chip note">${esc(l)}</span>`).join("")}<button class="gobtn${on ? " on" : ""}" data-go="${e.danceIdx}" aria-pressed="${on}">${on ? "Going" : "Going?"}</button></li>`;
+  }
   return `<li><span class="calt num">${e.allDay ? "All day" : fmtTime(e.start)}</span><span class="calbody">${esc(e.title)}${e.location ? ` <span class="meta">${esc(e.location)}</span>` : ""}</span>${(e.labels || []).map(l => `<span class="chip note">${esc(l)}</span>`).join("")}</li>`;
 }
 function eventsByDay(list) {
@@ -984,11 +1005,19 @@ function renderCalendar() {
   if (!$("calToday")) return;
   if (!D.cal) { ["calToday", "calUpcoming", "calDance"].forEach(id => { $(id).innerHTML = `<div class="meta">Loading…</div>`; }); return; }
   const hu = D.cal.headsUp || [];
-  $("calToday").innerHTML = D.cal.today.length ? `<ul class="plain cal">${D.cal.today.map(eventLine).join("")}</ul>` : `<div class="meta">Nothing scheduled for today.</div>`;
+  const todayList = [...D.cal.today, ...goingDance(D.today, D.today)].sort(byTime);
+  const upList = [...D.cal.upcoming, ...goingDance(plusDays(D.today, 1), plusDays(D.today, 7))].sort(byTime);
+  $("calToday").innerHTML = todayList.length ? `<ul class="plain cal">${todayList.map(eventLine).join("")}</ul>` : `<div class="meta">Nothing scheduled for today.</div>`;
   // Heads-ups (titles starting with ~) live here, quietly: what's on now first, then later ones on their day.
   $("calUpcoming").innerHTML = (hu.length ? `<div class="calday"><div class="eyebrow">On now</div><ul class="plain cal">${hu.map(headsUpLine).join("")}</ul></div>` : "")
-    + (D.cal.upcoming.length ? eventsByDay(D.cal.upcoming) : "");
-  $("calDance").innerHTML = D.cal.dance.length ? eventsByDay(D.cal.dance) : "";
+    + (upList.length ? eventsByDay(upList) : "");
+  $("calDance").innerHTML = D.cal.dance.length ? eventsByDay(D.cal.dance.map((e, i) => ({ ...e, danceIdx: i }))) : "";
+  $("calDance").querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
+    const e = D.cal.dance[+b.dataset.go], k = goingKey(e), was = isGoing(e);
+    D.settings = D.settings || {}; D.settings[k] = was ? "" : "yes";
+    renderCalendar(); renderOnThisDay();
+    save("setSetting", [k, was ? "" : "yes"], () => { D.settings[k] = was ? "yes" : ""; });
+  });
 }
 
 // Balances count as out of date once the newest update is more than 3 days old.
@@ -1054,7 +1083,7 @@ function renderJobs() {
   const d = iso => iso ? fmtDue(parseIso(iso)) : "";
   box.innerHTML = shown.map((j, i) => editingJob === j.id
     ? `<form class="billform jobform" id="jf${i}">${jobFields("ej", j)}<div class="formactions"><button class="primary" type="submit">Save</button> <button type="button" data-jcancel>Cancel</button></div></form>`
-    : `<div class="job">
+    : `<div class="job jobrow">
         <div class="jobmain"><strong>${esc(j.company || j.role || "Company not set")}</strong>
           ${j.roleType || j.contract ? `<div class="jobtags">${[j.roleType, j.contract].filter(Boolean).map(t => `<span class="tchip jtag">${esc(t)}</span>`).join("")}</div>` : j.company && j.role ? `<div class="meta">${esc(j.role)}</div>` : ""}
           <div class="meta">${j.applied ? `Applied ${d(j.applied)}` : ""}${j.next ? ` · Next: ${esc(j.next)}` : ""}${j.nextDate ? ` <span class="num">${d(j.nextDate)}</span>` : ""}</div></div>
@@ -1260,7 +1289,7 @@ function renderOnThisDay() {
   if (today.getDay() === 4) items.push(`<span class="otd"><span class="chip good">Rent</span>${money(Number(D.summary.rent) + Number(D.summary.expenses))}</span>`);
   (D.birthdays || []).forEach(b => { if (b.date && nextBirthday(b.date).getTime() === today.getTime()) items.push(`<span class="otd"><span class="chip amber">${b.type === "Anniversary" ? "Anniversary" : "Birthday"}</span>${esc(b.name)}</span>`); });
   (D.renewals || []).forEach(r => { if (r.due === D.today) items.push(`<span class="otd"><span class="chip optional">Renewal</span>${esc(r.name)}</span>`); });
-  ((D.cal && D.cal.today) || []).forEach(e => items.push(`<span class="otd"><span class="chip note">${e.allDay ? "All day" : fmtTime(e.start)}</span>${esc(e.title)}</span>`));
+  [...((D.cal && D.cal.today) || []), ...goingDance(D.today, D.today)].sort(byTime).forEach(e => items.push(`<span class="otd"><span class="chip note">${e.allDay ? "All day" : fmtTime(e.start)}</span>${esc(e.title)}</span>`));
   box.innerHTML = items.length ? `<section class="otdstrip" aria-label="On this day"><span class="eyebrow">Today</span>${items.join("")}</section>` : "";
 }
 
