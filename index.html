@@ -41,6 +41,9 @@ li.headsup{color:var(--muted)}
 .mealleft{color:var(--muted);font-size:.85rem;white-space:nowrap}
 .oventag{margin-left:4px;color:#b5523f;background:#b5523f1f}
 .atebtn{font-size:.8rem;padding:4px 10px;white-space:nowrap}
+.reviewgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.rtile{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;align-content:start}
+.rval{font-size:1.25rem}
 .daycheck{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:8px;border-top:1px solid rgba(60,50,30,.07)}
 .daycheck .gobtn{margin-left:0;font-size:.78rem;padding:4px 10px}
 .dayswitch{font-size:.78rem;margin-right:4px;text-decoration:underline dotted;text-underline-offset:3px}
@@ -501,6 +504,7 @@ function render() {
     ${sec("dance", "Upcoming dance events", "", `<div class="meta">Next 30 days</div><div id="calDance"></div>`)}
     ${sec("renewals", `Renewals${renewalsDue() ? `<span class="notify" title="Renewals coming up">${renewalsDue()}</span>` : ""}`, "", `<div id="renewals"></div>`)}
     ${sec("birthdays", `Birthdays and anniversaries${birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""}`, "", `<div id="birthdays"></div>`)}
+    ${sec("review", "Last 7 days", `<span class="meta">Rolling</span>`, `<div id="review"></div>`)}
     ${sec("inboxes", "Inboxes", `<span class="meta">Inbox zero this cycle</span>`, `<ul class="plain" id="inboxes"></ul>`)}
     </div>
 
@@ -557,7 +561,7 @@ function render() {
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderMoodRow(); bindMeals(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => { if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key); OPEN[d.dataset.key] = d.open; saveOpen(); });
   });
@@ -1396,7 +1400,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, dance: { name: "Upcoming dance events", days: 30 },
+  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
@@ -1523,6 +1527,47 @@ function bindMeals() {
     call("eatMeal", m.id, -1).catch(err => { m.left++; render(); toast("Couldn't save: " + (err.message || err), true); });
     undoToast("Ate " + m.name, () => { m.left++; render(); cacheData(); call("eatMeal", m.id, 1).catch(() => {}); });
   });
+}
+
+/* ---------- Last 7 days (rolling review) ---------- */
+function renderReview() {
+  const box = $("review"), t = D.today, from = plusDays(t, -6);
+  const tiles = [];
+  // Mood
+  const moods = (D.moods || []).filter(m => m.date >= from && m.date <= t);
+  if (moods.length) {
+    const days = moodDays(), keys = Object.keys(days).filter(d => d >= from && d <= t).sort((a, b) => days[b] - days[a]);
+    const avg = avgOf(moods.map(m => m.score));
+    const dayName = d => d === t ? "today" : parseIso(d).toLocaleDateString("en-NZ", { weekday: "long" });
+    tiles.push(["Mood", `<span class="moodstat">${face(Math.round(avg), 24)}<strong>${moodName(avg)}</strong></span>`,
+      `${moods.length} check-in${moods.length === 1 ? "" : "s"}${keys.length > 1 ? ` · best ${dayName(keys[0])}, lowest ${dayName(keys[keys.length - 1])}` : ""}`]);
+  }
+  // What you did
+  const log = (D.dayLog || []).filter(x => x.date >= from && x.date <= t);
+  if (log.length) {
+    const counts = {}; log.forEach(x => { counts[x.item] = (counts[x.item] || 0) + 1; });
+    const daysLogged = new Set(log.map(x => x.date)).size;
+    tiles.push(["What you did", `<strong class="num">${daysLogged}</strong> <span class="meta">day${daysLogged === 1 ? "" : "s"} logged</span>`,
+      (D.dayItems || []).filter(i => counts[i]).map(i => `${esc(i)}: ${counts[i]} day${counts[i] === 1 ? "" : "s"}`).join(" · ")]);
+  }
+  // To-dos
+  const done = D.doneWeek || [];
+  tiles.push(["To-dos done", `<strong class="num">${done.length}</strong>`, done.length ? done.slice(0, 4).map(d => esc(d.title)).join(" · ") + (done.length > 4 ? ` · +${done.length - 4} more` : "") : `${D.todos.filter(x => !x.done).length} still open`]);
+  // Jobs
+  const apps = (D.applications || []).filter(a => a >= from && a <= t).length;
+  const act = activeJobs();
+  tiles.push(["Job search", `<strong class="num">${apps}</strong>`, `applied this week${act.length ? ` · ${act.length} active: ${act.map(j => esc(j.company || j.role) + " (" + esc(j.status).toLowerCase() + ")").join(", ")}` : ""}`]);
+  // Credit card
+  const hist = (D.ccHistory || []).filter(x => x.date).sort((a, b) => a.date.localeCompare(b.date));
+  if (hist.length) {
+    const now = hist[hist.length - 1], before = [...hist].reverse().find(x => x.date <= from) || hist[0];
+    const diff = now.owing - before.owing;
+    tiles.push(["Credit card", `<strong class="num">${money(now.owing)}</strong>`, before === now ? "owing" : `owing · ${diff <= 0 ? "down" : "up"} ${money(Math.abs(diff))} since ${parseIso(before.date).toLocaleDateString("en-NZ", { day: "numeric", month: "short" })}`]);
+  }
+  // Meals
+  const mi = mealsIn();
+  if (mi.length) tiles.push(["Meals", `<strong class="num">${mi.reduce((a, m) => a + m.left, 0)}</strong>`, `left · ${ovenLeft()} oven only`]);
+  box.innerHTML = `<div class="reviewgrid">${tiles.map(([k, v, s]) => `<div class="rtile"><div class="eyebrow">${k}</div><div class="rval">${v}</div><div class="meta">${s}</div></div>`).join("")}</div>`;
 }
 
 /* ---------- Mood ---------- */
