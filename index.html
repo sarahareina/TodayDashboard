@@ -32,7 +32,17 @@ h2{font-size:1.1rem;font-weight:600}
 .num{font-variant-numeric:tabular-nums}
 .muted{color:var(--muted)}
 .eyebrow{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
-header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+header{display:flex;flex-wrap:nowrap;gap:12px;align-items:flex-start;justify-content:space-between}
+header > div:first-child{min-width:0}
+.nowline{font-size:1.05rem;font-weight:500}
+li.headsup{color:var(--muted)}
+.chip.hu{background:#ece6dc;color:var(--muted)}
+li.headsup .calt{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em}
+.otd.headsup{color:var(--muted)}
+.hbtns .hicon{width:34px;height:34px;padding:0;display:inline-grid;place-items:center;border-radius:8px;color:var(--muted)}
+.hbtns .hicon:hover{color:var(--accent)}
+.hicon.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
 button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:7px 12px;font-weight:500}
 button:hover{border-color:var(--accent)}
 button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg)}
@@ -166,6 +176,12 @@ ul.plain li{display:flex;gap:10px;align-items:center}
 .hiddenrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .todolabel{flex:1;min-width:0}
 .todoeditbtn{margin-left:4px}
+.jobtags{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 2px}
+.jobtags .tchip.jtag{margin-left:0;color:var(--muted);background:var(--accent-soft)}
+.tagwrap{position:relative;display:inline-flex;margin-left:auto;flex-shrink:0}
+.tagwrap .tchip{margin-left:0}
+.tagsel{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
+.tghost{color:var(--muted);background:none;border:1px dashed var(--line);padding:3px 8px}
 .tchip{display:inline-block;font-size:.72rem;line-height:1;padding:4px 8px;border-radius:999px;white-space:nowrap;margin-left:auto;font-weight:500}
 .tfilter{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
 .tfilter button{border:1px solid transparent;cursor:pointer;opacity:.75;margin-left:0}
@@ -181,6 +197,7 @@ ul.plain li{display:flex;gap:10px;align-items:center}
 @media (max-width:600px){
   .tmain{flex-direction:column;align-items:flex-start;gap:4px}
   .tmain .tchip{margin-left:0;font-size:.68rem;padding:3px 7px}
+  .tmain .tagwrap{margin-left:0}
   .addrow{flex-wrap:wrap}
   .addrow input{flex-basis:100%}
   .addrow .addlabel{flex:1;max-width:none}
@@ -200,7 +217,7 @@ ul.plain li{display:flex;gap:10px;align-items:center}
 .finhead .payday{margin-left:0;font-size:.85rem;padding:4px 12px}
 .stalebal{font-size:.82rem;color:var(--bad);font-weight:600}
 .showpaid{justify-self:start;margin-top:8px}
-.hbtns{display:flex;flex-wrap:wrap;gap:8px}
+.hbtns{display:flex;flex-wrap:nowrap;gap:4px;flex-shrink:0}
 .paylist{display:flex;flex-wrap:wrap;gap:6px}
 .pay{display:inline-flex;align-items:center;gap:6px;font-size:.82rem;padding:3px 10px 3px 6px;border:1px solid var(--line);border-radius:99px;cursor:pointer;background:var(--bg)}
 .pay input{accent-color:var(--good)}
@@ -252,7 +269,7 @@ function toast(msg, isError) {
   toast._t = setTimeout(() => { t.className = "toast"; }, isError ? 5000 : 1800);
 }
 
-// Which sections are open. Each time the page opens, only Today's to-dos is open.
+// Which sections are open. Each time the page opens, only To-do is open.
 let OPEN = { todos: true, jobs: true };
 let TAB = "daily";
 function saveOpen() {}
@@ -414,11 +431,10 @@ function render() {
   $("app").innerHTML = `
     <header>
       <div>
-        <h1>Today</h1>
         <div class="nowline"><span id="clock" class="num"></span><span id="weather"></span></div>
         <div id="suggest"></div>
       </div>
-      <div class="hbtns"><button id="expandAll">Expand all</button><button id="collapseAll">Collapse all</button><button id="refresh">Refresh</button></div>
+      <div class="hbtns"><button class="hicon" id="expandAll" aria-label="Expand all" title="Expand all"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg></button><button class="hicon" id="collapseAll" aria-label="Collapse all" title="Collapse all"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4l5 5 5-5M7 20l5-5 5 5"/></svg></button><button class="hicon" id="refresh" aria-label="Refresh" title="Refresh"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4.5h-4.5"/></svg></button></div>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
@@ -428,7 +444,7 @@ function render() {
 
     <div class="tabpanel" data-panel="daily" ${TAB === "daily" ? "" : "hidden"}>
       <div id="onthisday"></div>
-    ${sec("todos", "Today's to-dos", "", `
+    ${sec("todos", "To-do", "", `
       <div class="tfilter" id="todoFilter"></div>
       <ul class="plain" id="todos"></ul>
       <div id="recentDone"></div>
@@ -442,7 +458,7 @@ function render() {
     ${sec("upcoming", "Upcoming events", "", `<div class="meta">Next 7 days</div><div id="calUpcoming"></div>`)}
     ${sec("dance", "Upcoming dance events", "", `<div class="meta">Next 30 days</div><div id="calDance"></div>`)}
     ${sec("renewals", `Renewals${renewalsDue() ? `<span class="notify" title="Renewals coming up">${renewalsDue()}</span>` : ""}`, "", `<div id="renewals"></div>`)}
-    ${sec("birthdays", `Birthdays${birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""}`, "", `<div id="birthdays"></div>`)}
+    ${sec("birthdays", `Birthdays and anniversaries${birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""}`, "", `<div id="birthdays"></div>`)}
     ${sec("inboxes", "Inboxes", `<span class="meta">Inbox zero this cycle</span>`, `<ul class="plain" id="inboxes"></ul>`)}
     </div>
 
@@ -501,7 +517,7 @@ function render() {
   });
 
   document.querySelectorAll("[data-unhide]").forEach(b => b.onclick = () => setSettingLocal("hidden-" + b.dataset.unhide, ""));
-  $("refresh").onclick = () => { $("refresh").textContent = "Refreshing…"; if (APP) load(true); else if (window.__URL__) window.top.location.href = window.__URL__ + "?fresh=1"; else load(true); };
+  $("refresh").onclick = () => { $("refresh").classList.add("spin"); if (APP) load(true); else if (window.__URL__) window.top.location.href = window.__URL__ + "?fresh=1"; else load(true); };
   document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => { TAB = b.dataset.tab; track("open tab", TAB); render(); window.scrollTo(0, 0); });
   $("expandAll").onclick = () => setAll(true);
   $("collapseAll").onclick = () => setAll(false);
@@ -545,7 +561,7 @@ function shownLabel(t) {
   const left = daysLeft(t);
   if (left === null) return t.label || "";
   if (left < 0) return OVERDUE;
-  const fits = (D.todoLabels || []).filter(l => l.days && l.days >= left).sort((a, b) => a.days - b.days);
+  const fits = (D.todoLabels || []).filter(l => l.days != null && l.days >= left).sort((a, b) => a.days - b.days);
   return fits.length ? fits[0].name : (t.label || "");
 }
 function chip(name, extra = "") {
@@ -554,7 +570,7 @@ function chip(name, extra = "") {
 }
 function softFrom(name) {
   const l = (D.todoLabels || []).find(x => x.name === name);
-  if (!l || !l.days) return "";
+  if (!l || l.days == null) return "";
   const d = new Date(D.today + "T12:00:00"); d.setDate(d.getDate() + l.days);
   return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
 }
@@ -562,7 +578,7 @@ function fmtSoft(iso) {
   return new Date(iso + "T12:00:00").toLocaleDateString("en-NZ", { day: "numeric", month: "short" });
 }
 function labelOptions(sel) {
-  return `<option value="">No label</option>` + (sel === OVERDUE ? `<option selected>${OVERDUE}</option>` : "") + (D.todoLabels || []).map(l => `<option ${l.name === sel ? "selected" : ""}>${esc(l.name)}</option>`).join("");
+  return `<option value="">No timeframe</option>` + (sel === OVERDUE ? `<option selected>${OVERDUE}</option>` : "") + (D.todoLabels || []).map(l => `<option ${l.name === sel ? "selected" : ""}>${esc(l.name)}</option>`).join("");
 }
 // Sorts by the order of the Labels tab (soonest first), unlabelled last.
 function labelRank(name) {
@@ -573,6 +589,12 @@ function labelRank(name) {
 function todoRank(t) {
   const left = daysLeft(t);
   return left === null ? (t.label ? 100000 + labelRank(t.label) : 1e9) : left;
+}
+// The tag is a tap target: it opens the timeframe list straight away. No tag shows a faint +.
+function tagPicker(t, i) {
+  const shown = shownLabel(t);
+  const face = shown ? chip(shown, t.softBy ? `title="Aiming for around ${esc(fmtSoft(t.softBy))}"` : "") : `<span class="tchip tghost" title="Set a timeframe">+</span>`;
+  return `<span class="tagwrap">${face}<select class="tagsel" data-tlabel="${i}" aria-label="Timeframe for ${esc(t.title)}">${labelOptions(shown)}</select></span>`;
 }
 function renderTodoFilter() {
   const box = $("todoFilter");
@@ -593,7 +615,14 @@ function renderTodos() {
   const sorted = [...D.todos].filter(t => !todoFilter || shownLabel(t) === todoFilter).sort((a, b) => a.done - b.done || todoRank(a) - todoRank(b));
   ul.innerHTML = sorted.map((t, i) => editingTodo === t.id
     ? `<li><input type="checkbox" class="check" disabled><input class="todoedit" id="todoEdit" value="${esc(t.title)}" aria-label="Edit to-do"><select class="todoselect" id="todoEditLabel" aria-label="Label">${labelOptions(shownLabel(t))}</select></li>`
-    : `<li><input type="checkbox" class="check" id="todo-${i}" ${t.done ? "checked" : ""}><div class="tmain"><label for="todo-${i}" class="todolabel ${t.done ? "muted" : ""}" style="${t.done ? "text-decoration:line-through" : ""}">${esc(t.title)}</label>${shownLabel(t) ? chip(shownLabel(t), t.softBy ? `title="Aiming for around ${esc(fmtSoft(t.softBy))}"` : "") : ""}</div><button class="iconbtn todoeditbtn" data-tedit="${i}" aria-label="Edit ${esc(t.title)}" title="Edit"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="1.8"/></svg></button></li>`).join("");
+    : `<li><input type="checkbox" class="check" id="todo-${i}" ${t.done ? "checked" : ""}><div class="tmain"><label for="todo-${i}" class="todolabel ${t.done ? "muted" : ""}" style="${t.done ? "text-decoration:line-through" : ""}">${esc(t.title)}</label>${tagPicker(t, i)}</div><button class="iconbtn todoeditbtn" data-tedit="${i}" aria-label="Edit ${esc(t.title)}" title="Edit"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="1.8"/></svg></button></li>`).join("");
+  ul.querySelectorAll("[data-tlabel]").forEach(s => s.onchange = () => {
+    const t = sorted[+s.dataset.tlabel], lab = s.value;
+    if (lab === shownLabel(t)) return;
+    const oldLab = t.label || "", oldSoft = t.softBy || "";
+    t.label = lab; t.softBy = softFrom(lab); renderTodos();
+    save("setTodoLabel", [t.id, lab], () => { t.label = oldLab; t.softBy = oldSoft; });
+  });
   ul.querySelectorAll("[data-tedit]").forEach(b => b.onclick = () => {
     editingTodo = sorted[+b.dataset.tedit].id; renderTodos();
     const inp = document.getElementById("todoEdit"); inp.focus(); inp.select();
@@ -938,7 +967,12 @@ function fmtTime(t) {
   const [hh, mm] = t.split(":").map(Number); const ap = hh >= 12 ? "pm" : "am"; const h12 = hh % 12 || 12;
   return mm ? `${h12}:${String(mm).padStart(2, "0")}${ap}` : `${h12}${ap}`;
 }
+function headsUpLine(e) {
+  const until = e.until && e.until !== D.today ? ` <span class="meta">until ${parseIso(e.until).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" })}</span>` : "";
+  return `<li class="headsup"><span class="calt">Heads up</span><span class="calbody">${esc(e.title)}${until}</span></li>`;
+}
 function eventLine(e) {
+  if (e.headsUp) return headsUpLine(e);
   return `<li><span class="calt num">${e.allDay ? "All day" : fmtTime(e.start)}</span><span class="calbody">${esc(e.title)}${e.location ? ` <span class="meta">${esc(e.location)}</span>` : ""}</span>${(e.labels || []).map(l => `<span class="chip note">${esc(l)}</span>`).join("")}</li>`;
 }
 function eventsByDay(list) {
@@ -949,7 +983,9 @@ function eventsByDay(list) {
 function renderCalendar() {
   if (!$("calToday")) return;
   if (!D.cal) { ["calToday", "calUpcoming", "calDance"].forEach(id => { $(id).innerHTML = `<div class="meta">Loading…</div>`; }); return; }
-  $("calToday").innerHTML = D.cal.today.length ? `<ul class="plain cal">${D.cal.today.map(eventLine).join("")}</ul>` : `<div class="meta">Nothing scheduled for today.</div>`;
+  const hu = D.cal.headsUp || [];
+  $("calToday").innerHTML = (D.cal.today.length ? `<ul class="plain cal">${D.cal.today.map(eventLine).join("")}</ul>` : `<div class="meta">Nothing scheduled for today.</div>`)
+    + (hu.length ? `<ul class="plain cal">${hu.map(headsUpLine).join("")}</ul>` : "");
   $("calUpcoming").innerHTML = D.cal.upcoming.length ? eventsByDay(D.cal.upcoming) : "";
   $("calDance").innerHTML = D.cal.dance.length ? eventsByDay(D.cal.dance) : "";
 }
@@ -982,10 +1018,18 @@ function jobStats() {
   </section>`;
 }
 
+// Role type and contract are picked from a list (suggestions plus anything used before), so tags stay consistent.
+const ROLE_TYPES = ["Business analyst", "HR advisor", "HR business partner", "People systems", "HRIS"];
+const CONTRACTS = ["Permanent", "12-month fixed term", "6-month fixed term", "Contract"];
+function tagOptions(base, field) {
+  return [...new Set([...base, ...(D.jobs || []).map(j => j[field]).filter(Boolean)])].map(v => `<option value="${esc(v)}">`).join("");
+}
 function jobFields(p, j) {
   return `
-    <div class="field"><label for="${p}Role" class="meta">Role</label><input id="${p}Role" value="${esc(j.role || "")}" autocomplete="off"></div>
     <div class="field"><label for="${p}Company" class="meta">Company</label><input id="${p}Company" value="${esc(j.company || "")}" autocomplete="off"></div>
+    <div class="field"><label for="${p}RoleType" class="meta">Role type</label><input id="${p}RoleType" list="${p}RoleTypes" value="${esc(j.roleType || "")}" autocomplete="off"><datalist id="${p}RoleTypes">${tagOptions(ROLE_TYPES, "roleType")}</datalist></div>
+    <div class="field"><label for="${p}Contract" class="meta">Contract</label><input id="${p}Contract" list="${p}Contracts" value="${esc(j.contract || "")}" autocomplete="off"><datalist id="${p}Contracts">${tagOptions(CONTRACTS, "contract")}</datalist></div>
+    <div class="field"><label for="${p}Role" class="meta">Full job title</label><input id="${p}Role" value="${esc(j.role || "")}" autocomplete="off"></div>
     <div class="field"><label for="${p}Applied" class="meta">Applied</label><input id="${p}Applied" type="date" value="${j.applied || D.today}"></div>
     <div class="field"><label for="${p}Status" class="meta">Status</label><select id="${p}Status">${JOB_STATUSES.map(s => `<option ${s === (j.status || "Phone screen") ? "selected" : ""}>${s}</option>`).join("")}</select></div>
     <div class="field"><label for="${p}Next" class="meta">Next step</label><input id="${p}Next" value="${esc(j.next || "")}" placeholder="e.g. Second interview" autocomplete="off"></div>
@@ -994,7 +1038,7 @@ function jobFields(p, j) {
     <div class="field"><label for="${p}Notes" class="meta">Notes</label><input id="${p}Notes" value="${esc(j.notes || "")}" autocomplete="off"></div>`;
 }
 function readJob(p) {
-  return { role: $(p + "Role").value, company: $(p + "Company").value, applied: $(p + "Applied").value, status: $(p + "Status").value,
+  return { role: $(p + "Role").value, company: $(p + "Company").value, roleType: $(p + "RoleType").value, contract: $(p + "Contract").value, applied: $(p + "Applied").value, status: $(p + "Status").value,
     next: $(p + "Next").value, nextDate: $(p + "NextDate").value, link: $(p + "Link").value, notes: $(p + "Notes").value };
 }
 
@@ -1010,7 +1054,8 @@ function renderJobs() {
   box.innerHTML = shown.map((j, i) => editingJob === j.id
     ? `<form class="billform jobform" id="jf${i}">${jobFields("ej", j)}<div class="formactions"><button class="primary" type="submit">Save</button> <button type="button" data-jcancel>Cancel</button></div></form>`
     : `<div class="job">
-        <div class="jobmain"><strong>${esc(j.role || "Role not set")}</strong>${j.company ? ` <span class="meta">${esc(j.company)}</span>` : ""}
+        <div class="jobmain"><strong>${esc(j.company || j.role || "Company not set")}</strong>
+          ${j.roleType || j.contract ? `<div class="jobtags">${[j.roleType, j.contract].filter(Boolean).map(t => `<span class="tchip jtag">${esc(t)}</span>`).join("")}</div>` : j.company && j.role ? `<div class="meta">${esc(j.role)}</div>` : ""}
           <div class="meta">${j.applied ? `Applied ${d(j.applied)}` : ""}${j.next ? ` · Next: ${esc(j.next)}` : ""}${j.nextDate ? ` <span class="num">${d(j.nextDate)}</span>` : ""}</div></div>
         <div class="jobside">
           <select class="chipselect ${JOB_CLASS[j.status] || "note"}" data-jstatus="${esc(j.id)}" aria-label="Status">${JOB_STATUSES.map(s => `<option ${s === j.status ? "selected" : ""}>${s}</option>`).join("")}</select>
@@ -1115,16 +1160,17 @@ function renderBirthdays() {
     const n = nextBirthday(b.date), days = Math.round((n - t) / 864e5), born = parseIso(b.date).getFullYear();
     const age = born > 1900 ? n.getFullYear() - born : null;
     return `<div class="job${days <= 7 ? " soon" : ""}">
-      <div class="jobmain"><strong>${esc(b.name)}</strong>${age ? ` <span class="meta">turns ${age}</span>` : ""}
+      <div class="jobmain"><strong>${esc(b.name)}</strong>${b.type === "Anniversary" ? ` <span class="chip amber">Anniversary</span>` : ""}${age ? ` <span class="meta">${b.type === "Anniversary" ? `${age} year${age === 1 ? "" : "s"}` : `turns ${age}`}</span>` : ""}
         <div class="meta"><span class="num">${n.toLocaleDateString("en-NZ", { day: "numeric", month: "short" })}</span> · ${whenText(days)}${b.notes ? ` · ${esc(b.notes)}` : ""}</div>
         ${editingGift === b.id ? `<input class="giftinput" id="giftInput" value="${esc(b.gift || "")}" placeholder="Gift ideas" aria-label="Gift ideas for ${esc(b.name)}">`
           : b.gift && days <= 14 ? `<div class="gift">Gift ideas: ${esc(b.gift)}</div>` : ""}</div>
       <div class="jobside"><button class="linkbtn subtle" data-gift="${esc(b.id)}">${b.gift ? "Gift ideas" : "Add gift idea"}</button><button class="linkbtn danger" data-bremove="${esc(b.id)}">Remove</button></div>
     </div>`;
   }).join("")
-    + `<details class="addbill"><summary>Add a birthday</summary><form class="billform" id="addBirthdayForm">
-        <div class="field"><label for="nbdName" class="meta">Name</label><input id="nbdName" autocomplete="off"></div>
-        <div class="field"><label for="nbdDate" class="meta">Birthday</label><input id="nbdDate" type="date"></div>
+    + `<details class="addbill"><summary>Add a birthday or anniversary</summary><form class="billform" id="addBirthdayForm">
+        <div class="field"><label for="nbdType" class="meta">Type</label><select id="nbdType"><option>Birthday</option><option>Anniversary</option></select></div>
+        <div class="field"><label for="nbdName" class="meta">Name</label><input id="nbdName" autocomplete="off" placeholder="e.g. Sam, or Sam and Alex"></div>
+        <div class="field"><label for="nbdDate" class="meta">Date</label><input id="nbdDate" type="date"></div>
         <label class="inline meta"><input type="checkbox" id="nbdNoYear"> I don't know the year</label>
         <div class="field"><label for="nbdNotes" class="meta">Notes</label><input id="nbdNotes" autocomplete="off" placeholder="e.g. gift ideas"></div>
         <div class="formactions"><button class="primary" type="submit">Add</button> <span class="meta">Also adds a yearly event to your Google Calendar.</span></div>
@@ -1148,7 +1194,7 @@ function renderBirthdays() {
     e.preventDefault();
     let d = $("nbdDate").value;
     if (d && $("nbdNoYear").checked) d = "1900" + d.slice(4);
-    serverApply("addBirthday", [{ name: $("nbdName").value, date: d, notes: $("nbdNotes").value }], e.target.querySelector("button.primary"));
+    serverApply("addBirthday", [{ type: $("nbdType").value, name: $("nbdName").value, date: d, notes: $("nbdNotes").value }], e.target.querySelector("button.primary"));
   };
 }
 
@@ -1211,9 +1257,10 @@ function renderOnThisDay() {
     if (x.date && x.date.getTime() === today.getTime() && !set.has(b.name + "|" + x.key)) items.push(`<span class="otd"><span class="chip ${ACCOUNT_CLASS[b.paidFrom] || "note"}">Bill</span>${esc(b.name)} ${money(b.amount)}</span>`);
   }));
   if (today.getDay() === 4) items.push(`<span class="otd"><span class="chip good">Rent</span>${money(Number(D.summary.rent) + Number(D.summary.expenses))}</span>`);
-  (D.birthdays || []).forEach(b => { if (b.date && nextBirthday(b.date).getTime() === today.getTime()) items.push(`<span class="otd"><span class="chip amber">Birthday</span>${esc(b.name)}</span>`); });
+  (D.birthdays || []).forEach(b => { if (b.date && nextBirthday(b.date).getTime() === today.getTime()) items.push(`<span class="otd"><span class="chip amber">${b.type === "Anniversary" ? "Anniversary" : "Birthday"}</span>${esc(b.name)}</span>`); });
   (D.renewals || []).forEach(r => { if (r.due === D.today) items.push(`<span class="otd"><span class="chip optional">Renewal</span>${esc(r.name)}</span>`); });
   ((D.cal && D.cal.today) || []).forEach(e => items.push(`<span class="otd"><span class="chip note">${e.allDay ? "All day" : fmtTime(e.start)}</span>${esc(e.title)}</span>`));
+  ((D.cal && D.cal.headsUp) || []).forEach(e => items.push(`<span class="otd headsup"><span class="chip hu">Heads up</span>${esc(e.title)}</span>`));
   box.innerHTML = items.length ? `<section class="otdstrip" aria-label="On this day"><span class="eyebrow">Today</span>${items.join("")}</section>` : "";
 }
 
@@ -1278,11 +1325,11 @@ function renderCategories() {
    sections (like Birthdays) aren't flagged as quickly as daily ones (like to-dos). One quiet
    suggestion shows at a time; "No" snoozes it, "Hide it" hides the section (restorable at the bottom). */
 const SECTION_INFO = {
-  todos: { name: "Today's to-dos", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
+  todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Upcoming events", days: 14 },
   checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
-  birthdays: { name: "Birthdays", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
+  birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
 const isHidden = k => !!(D.settings && D.settings["hidden-" + k]);
 const hiddenList = () => Object.keys(SECTION_INFO).filter(isHidden);
@@ -1400,7 +1447,7 @@ function cacheData() {
 }
 function setUpdating(on) {
   const b = document.getElementById("refresh");
-  if (b) b.textContent = on ? "Updating…" : "Refresh";
+  if (b) b.classList.toggle("spin", !!on);
 }
 function loadApp(fresh) {
   if (!store.get("todayKey")) {
