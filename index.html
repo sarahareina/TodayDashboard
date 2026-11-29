@@ -36,6 +36,27 @@ header{display:flex;flex-wrap:nowrap;gap:12px;align-items:flex-start;justify-con
 header > div:first-child{min-width:0}
 .nowline{font-size:1.05rem;font-weight:500}
 li.headsup{color:var(--muted)}
+.moodrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px}
+.moodq{font-weight:600;font-size:.95rem}
+.faces{display:flex;gap:4px}
+.facebtn{border:0;background:none;padding:4px 6px;display:grid;justify-items:center;gap:2px;border-radius:10px;color:var(--muted);font-size:.68rem}
+.facebtn:hover{background:var(--accent-soft)}
+.facebtn.on{background:var(--accent-soft);color:var(--fg);font-weight:600}
+.facebtn.dim{opacity:.45}
+.moodstat{display:inline-flex;align-items:center;gap:6px}
+.mbars{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end}
+.mbar{display:grid;justify-items:center;gap:4px}
+.mbartrack{width:100%;max-width:38px;height:110px;background:var(--bg);border-radius:6px;display:flex;align-items:flex-end;overflow:hidden}
+.mbarfill{width:100%;border-radius:6px 6px 0 0}
+.mcells{display:grid;grid-template-columns:repeat(15,1fr);gap:4px}
+.mcell{aspect-ratio:1;border-radius:4px;background:var(--bg);border:1px solid var(--line)}
+.mlegend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px}
+.mlegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.mhrow{display:grid;grid-template-columns:5.5rem 1fr 6.5rem;gap:10px;align-items:center;margin:6px 0}
+.mhtrack{height:10px;background:var(--bg);border-radius:99px;overflow:hidden}
+.mhfill{height:100%;border-radius:99px}
+.moodempty{padding:16px 18px}
+@media (max-width:600px){.moodrow{flex-direction:column;align-items:stretch}.faces{justify-content:space-between}}
 .gobtn{font-size:.72rem;padding:3px 9px;border-radius:99px;border:1px dashed var(--line);background:none;color:var(--muted);margin-left:6px;flex-shrink:0}
 .gobtn.on{border:1px solid transparent;background:var(--good-soft);color:var(--good);font-weight:600}
 .chip.hu{background:#ece6dc;color:var(--muted)}
@@ -276,7 +297,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { todos: true, jobs: true };
+let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -444,11 +465,12 @@ function render() {
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
-      ${[["daily", "Daily", ""], ["finances", "Finances", finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", "Job search", activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""]]
+      ${[["daily", "Daily", ""], ["finances", "Finances", finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", "Job search", activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["mood", "Mood", ""]]
         .map(([k, label, badge]) => `<button role="tab" class="tab${TAB === k ? " active" : ""}" data-tab="${k}" aria-selected="${TAB === k}">${label}${badge}</button>`).join("")}
     </nav>
 
     <div class="tabpanel" data-panel="daily" ${TAB === "daily" ? "" : "hidden"}>
+      <div id="moodrow"></div>
       <div id="onthisday"></div>
     ${sec("todos", "To-do", "", `
       <div class="tfilter" id="todoFilter"></div>
@@ -515,9 +537,11 @@ function render() {
       ${jobStats()}
     ${sec("jobs", `Job applications${activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""}`, "", `<div id="jobs"></div>`)}
     </div>
+
+    <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderMoodRow(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => { if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key); OPEN[d.dataset.key] = d.open; saveOpen(); });
   });
@@ -1356,7 +1380,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, dance: { name: "Upcoming dance events", days: 30 },
+  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
@@ -1453,6 +1477,101 @@ function renderInboxes() {
   });
 }
 
+/* ---------- Mood ---------- */
+const MOODS = [null,
+  { name: "Rough", colour: "#b5523f" }, { name: "Low", colour: "#c98a5a" }, { name: "Okay", colour: "#c7a55b" },
+  { name: "Good", colour: "#8f9a6a" }, { name: "Great", colour: "#4f7046" }];
+function face(score, size = 30) {
+  const m = MOODS[score], c = m.colour;
+  const mouth = { 1: "M10 22.5q6-5 12 0", 2: "M10.5 21.5q5.5-2.5 11 0", 3: "M11 21h10", 4: "M10.5 20q5.5 3 11 0", 5: "M10 19q6 6 12 0" }[score];
+  const eyes = score === 1 ? `<path d="M10 12.5l3-1.2M22 12.5l-3-1.2" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/>` : "";
+  return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="${c}22" stroke="${c}" stroke-width="1.6"/>${eyes}<circle cx="12" cy="15" r="1.6" fill="${c}"/><circle cx="20" cy="15" r="1.6" fill="${c}"/><path d="${mouth}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+}
+let moodSession = null; // the mood logged since the app was opened
+function nowTime() { return new Date().toLocaleTimeString("en-GB", { timeZone: "Pacific/Auckland", hour: "2-digit", minute: "2-digit", hour12: false }); }
+function renderMoodRow() {
+  const box = $("moodrow");
+  const sel = moodSession ? moodSession.score : 0;
+  box.innerHTML = `<section class="moodrow" aria-label="Mood">
+    <span class="moodq">${moodSession ? `Logged ${fmtTime(moodSession.time)}` : "How are you feeling?"}</span>
+    <div class="faces">${[1, 2, 3, 4, 5].map(s => `<button class="facebtn${sel === s ? " on" : ""}${sel && sel !== s ? " dim" : ""}" data-mood="${s}" aria-label="${MOODS[s].name}" aria-pressed="${sel === s}" title="${MOODS[s].name}">${face(s)}<span>${MOODS[s].name}</span></button>`).join("")}</div>
+  </section>`;
+  box.querySelectorAll("[data-mood]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.mood));
+}
+function logMoodTap(score) {
+  D.moods = D.moods || [];
+  // Changing your mind straight after tapping replaces that entry instead of adding another.
+  if (moodSession && Date.now() - moodSession.at < 5 * 60 * 1000) {
+    const prev = moodSession; D.moods = D.moods.filter(m => m !== prev.entry);
+    prev.ready.then(id => { if (id) call("removeMood", id).catch(() => {}); });
+  }
+  const entry = { id: "", date: D.today, time: nowTime(), score };
+  D.moods.push(entry);
+  const ready = call("logMood", score, device).then(id => { entry.id = id; cacheData(); return id; })
+    .catch(err => { D.moods = D.moods.filter(m => m !== entry); moodSession = null; renderMoodRow(); toast("Couldn't save mood: " + (err.message || err), true); return null; });
+  moodSession = { score, time: entry.time, at: Date.now(), entry, ready };
+  renderMoodRow();
+  if (TAB === "mood") render();
+}
+
+// Daily averages, keyed by date.
+function moodDays() {
+  const days = {};
+  (D.moods || []).forEach(m => { (days[m.date] = days[m.date] || []).push(m.score); });
+  const out = {};
+  Object.keys(days).forEach(d => { out[d] = days[d].reduce((a, b) => a + b, 0) / days[d].length; });
+  return out;
+}
+function avgOf(list) { return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; }
+function moodName(v) { return MOODS[Math.min(5, Math.max(1, Math.round(v)))].name; }
+function moodColour(v) { return MOODS[Math.min(5, Math.max(1, Math.round(v)))].colour; }
+function moodPanel() {
+  const all = D.moods || [];
+  if (!all.length) return `<div class="panel moodempty meta">Your mood history builds up here as you log from the Daily tab.</div>`;
+  const days = moodDays(), t = D.today;
+  const inRange = (from, to) => all.filter(m => m.date >= from && m.date <= to).map(m => m.score);
+  const week = inRange(plusDays(t, -6), t), prev = inRange(plusDays(t, -13), plusDays(t, -7)), today = inRange(t, t);
+  const wAvg = avgOf(week), pAvg = avgOf(prev), tAvg = avgOf(today);
+  const diff = wAvg !== null && pAvg !== null ? wAvg - pAvg : null;
+  const trend = diff === null ? "No earlier week yet" : Math.abs(diff) < 0.25 ? "About the same as the week before" : diff > 0 ? "Up on the week before" : "Down on the week before";
+  const stat = (v, label) => `<div>${v !== null ? `<span class="moodstat">${face(Math.round(v), 26)}<strong>${moodName(v)}</strong></span>` : `<strong class="num">–</strong>`}<span class="meta">${label}</span></div>`;
+  const strip = `<section class="ccbar jobstats" aria-label="Mood summary"><div class="eyebrow">Mood</div><div class="jobnums">
+    ${stat(tAvg, "today")}${stat(wAvg, "last 7 days")}
+    <div><strong class="num">${week.length}</strong><span class="meta">check-ins this week · ${trend.toLowerCase()}</span></div></div></section>`;
+
+  // Last 7 days: one bar per day, height by average, with the day's check-in count.
+  const bars = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = plusDays(t, -i), v = days[d], n = all.filter(m => m.date === d).length;
+    const label = i === 0 ? "Today" : parseIso(d).toLocaleDateString("en-NZ", { weekday: "short" });
+    bars.push(`<div class="mbar" title="${v ? moodName(v) + ", " + n + " check-in" + (n === 1 ? "" : "s") : "No check-ins"}">
+      <div class="mbartrack">${v ? `<div class="mbarfill" style="height:${(v / 5) * 100}%;background:${moodColour(v)}"></div>` : ""}</div>
+      <span class="meta">${label}</span></div>`);
+  }
+  // Last 30 days as a colour strip.
+  const cells = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = plusDays(t, -i), v = days[d];
+    cells.push(`<span class="mcell" style="${v ? `background:${moodColour(v)}` : ""}" title="${parseIso(d).toLocaleDateString("en-NZ", { day: "numeric", month: "short" })}: ${v ? moodName(v) : "no check-ins"}"></span>`);
+  }
+  // Patterns: time of day and day of week, from the last 120 days.
+  const slots = [["Morning", 5, 12], ["Afternoon", 12, 17], ["Evening", 17, 22], ["Night", 22, 29]];
+  const slotRows = slots.map(([name, a, b]) => {
+    const list = all.filter(m => { let hr = +m.time.slice(0, 2); if (hr < 5) hr += 24; return hr >= a && hr < b; }).map(m => m.score);
+    return [name, avgOf(list), list.length];
+  }).filter(r => r[2]);
+  const dows = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => {
+    const list = all.filter(m => (parseIso(m.date).getDay() + 6) % 7 === i).map(m => m.score);
+    return [name, avgOf(list), list.length];
+  }).filter(r => r[2]);
+  const hbar = ([name, v, n]) => `<div class="mhrow"><span>${name}</span><div class="mhtrack"><div class="mhfill" style="width:${(v / 5) * 100}%;background:${moodColour(v)}"></div></div><span class="meta">${moodName(v)} · ${n}</span></div>`;
+
+  return strip
+    + sec("moodweek", "Last 7 days", "", `<div class="mbars">${bars.join("")}</div>`)
+    + sec("moodmonth", "Last 30 days", "", `<div class="mcells">${cells.join("")}</div><div class="mlegend meta">${[1, 2, 3, 4, 5].map(s => `<span><i style="background:${MOODS[s].colour}"></i>${MOODS[s].name}</span>`).join("")}</div>`)
+    + sec("moodtime", "Patterns", "", `<div class="eyebrow">Time of day</div>${slotRows.map(hbar).join("")}<div class="eyebrow" style="margin-top:10px">Day of the week</div>${dows.map(hbar).join("")}`);
+}
+
 function load(fresh) {
   if (!load.tracked) { load.tracked = true; track("open page"); }
   if (APP) return loadApp(fresh);
@@ -1508,7 +1627,7 @@ if (APP) {
   // Save what's on screen when the app is put away, and update when it's opened again after a few minutes.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") cacheData();
-    else if (Date.now() - (loadApp.last || 0) > 3 * 60 * 1000) loadApp(false);
+    else if (Date.now() - (loadApp.last || 0) > 3 * 60 * 1000) { moodSession = null; loadApp(false); }
   });
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
