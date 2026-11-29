@@ -53,6 +53,11 @@ li.headsup{color:var(--muted)}
 .dayswitch{font-size:.78rem;margin-right:4px;text-decoration:underline dotted;text-underline-offset:3px}
 .didrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 @media (min-width:760px){.didrow{grid-template-columns:12rem 12rem 1fr;align-items:center}}
+.mline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;flex-basis:100%}
+.mline + .mline{padding-top:6px;border-top:1px solid rgba(60,50,30,.07)}
+.mbarpair{display:flex;gap:3px;align-items:flex-end;width:100%;justify-content:center}
+.mbarpair .mbartrack{max-width:26px}
+.mbarpair .ebar{max-width:12px}
 .moodrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px}
 .moodq{font-weight:600;font-size:.95rem}
 .faces{display:flex;gap:4px}
@@ -69,11 +74,11 @@ li.headsup{color:var(--muted)}
 .mcell{aspect-ratio:1;border-radius:4px;background:var(--bg);border:1px solid var(--line)}
 .mlegend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px}
 .mlegend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
-.mhrow{display:grid;grid-template-columns:5.5rem 1fr 6.5rem;gap:10px;align-items:center;margin:6px 0}
+.mhrow{display:grid;grid-template-columns:5rem 1fr 8.5rem;gap:10px;align-items:center;margin:6px 0}
 .mhtrack{height:10px;background:var(--bg);border-radius:99px;overflow:hidden}
 .mhfill{height:100%;border-radius:99px}
 .moodempty{padding:16px 18px}
-@media (max-width:600px){.moodrow{flex-direction:column;align-items:stretch}.faces{justify-content:space-between}}
+@media (max-width:600px){.moodrow{flex-direction:column;align-items:stretch}.mline{flex-direction:column;align-items:stretch}.faces{justify-content:space-between}}
 .gobtn{font-size:.72rem;padding:3px 9px;border-radius:99px;border:1px dashed var(--line);background:none;color:var(--muted);margin-left:6px;flex-shrink:0}
 .gobtn.on{border:1px solid transparent;background:var(--good-soft);color:var(--good);font-weight:600}
 .chip.hu{background:#ece6dc;color:var(--muted)}
@@ -1545,14 +1550,16 @@ function renderReview() {
   const box = $("review"), t = D.today, from = plusDays(t, -6);
   const tiles = [];
   // Mood
-  const moods = (D.moods || []).filter(m => m.date >= from && m.date <= t);
+  const moods = moodList().filter(m => m.date >= from && m.date <= t);
+  const ens = energyList().filter(m => m.date >= from && m.date <= t);
   if (moods.length) {
-    const days = moodDays(), keys = Object.keys(days).filter(d => d >= from && d <= t).sort((a, b) => days[b] - days[a]);
+    const days = moodDays(moods), keys = Object.keys(days).filter(d => d >= from && d <= t).sort((a, b) => days[b] - days[a]);
     const avg = avgOf(moods.map(m => m.score));
     const dayName = d => d === t ? "today" : parseIso(d).toLocaleDateString("en-NZ", { weekday: "long" });
     tiles.push(["Mood", `<span class="moodstat">${face(Math.round(avg), 24)}<strong>${moodName(avg)}</strong></span>`,
       `${moods.length} check-in${moods.length === 1 ? "" : "s"}${keys.length > 1 ? ` · best ${dayName(keys[0])}, lowest ${dayName(keys[keys.length - 1])}` : ""}`]);
   }
+  if (ens.length) { const ea = avgOf(ens.map(m => m.score)); tiles.push(["Energy", `<span class="moodstat">${battery(Math.round(ea), 24)}<strong>${energyName(ea)}</strong></span>`, `${ens.length} check-in${ens.length === 1 ? "" : "s"}`]); }
   // What you did
   const log = (D.dayLog || []).filter(x => x.date >= from && x.date <= t);
   if (log.length) {
@@ -1592,15 +1599,32 @@ function face(score, size = 30) {
   return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="${c}22" stroke="${c}" stroke-width="1.6"/>${eyes}<circle cx="12" cy="15" r="1.6" fill="${c}"/><circle cx="20" cy="15" r="1.6" fill="${c}"/><path d="${mouth}" fill="none" stroke="${c}" stroke-width="1.8" stroke-linecap="round"/></svg>`;
 }
 let moodSession = null; // the mood logged since the app was opened
+let energySession = null; // same for energy
+const ENERGY = [null,
+  { name: "Flat", colour: "#9aa3ad" }, { name: "Low", colour: "#8597a8" }, { name: "Okay", colour: "#6b8ba6" },
+  { name: "Good", colour: "#4f7f9f" }, { name: "Buzzing", colour: "#2f6a8f" }];
+function battery(level, size = 30) {
+  const c = ENERGY[level].colour, w = 2.2 + (level - 1) * 3.2;
+  return `<svg viewBox="0 0 32 32" width="${size}" height="${size}" aria-hidden="true"><rect x="4" y="10" width="21" height="12" rx="3" fill="${c}14" stroke="${c}" stroke-width="1.6"/><rect x="25.5" y="13.5" width="2.5" height="5" rx="1" fill="${c}"/><rect x="6.5" y="12.5" width="${w}" height="7" rx="1.5" fill="${c}"/></svg>`;
+}
+const isEnergy = m => m.kind === "Energy";
+const moodList = () => (D.moods || []).filter(m => !isEnergy(m));
+const energyList = () => (D.moods || []).filter(isEnergy);
+function energyName(v) { return ENERGY[Math.min(5, Math.max(1, Math.round(v)))].name; }
+function energyColour(v) { return ENERGY[Math.min(5, Math.max(1, Math.round(v)))].colour; }
 function nowTime() { return new Date().toLocaleTimeString("en-GB", { timeZone: "Pacific/Auckland", hour: "2-digit", minute: "2-digit", hour12: false }); }
 function renderMoodRow() {
   const box = $("moodrow");
   const sel = moodSession ? moodSession.score : 0;
-  box.innerHTML = `<section class="moodrow" aria-label="Mood">
-    <span class="moodq">${moodSession ? `Logged ${fmtTime(moodSession.time)}` : "How are you feeling?"}</span>
-    <div class="faces">${[1, 2, 3, 4, 5].map(s => `<button class="facebtn${sel === s ? " on" : ""}${sel && sel !== s ? " dim" : ""}" data-mood="${s}" aria-label="${MOODS[s].name}" aria-pressed="${sel === s}" title="${MOODS[s].name}">${face(s)}<span>${MOODS[s].name}</span></button>`).join("")}</div>
+  const esel = energySession ? energySession.score : 0;
+  box.innerHTML = `<section class="moodrow" aria-label="Mood and energy">
+    <div class="mline"><span class="moodq">${moodSession ? `Mood logged ${fmtTime(moodSession.time)}` : "How are you feeling?"}</span>
+    <div class="faces">${[1, 2, 3, 4, 5].map(s => `<button class="facebtn${sel === s ? " on" : ""}${sel && sel !== s ? " dim" : ""}" data-mood="${s}" aria-label="${MOODS[s].name}" aria-pressed="${sel === s}" title="${MOODS[s].name}">${face(s)}<span>${MOODS[s].name}</span></button>`).join("")}</div></div>
+    <div class="mline"><span class="moodq">${energySession ? `Energy logged ${fmtTime(energySession.time)}` : "Energy?"}</span>
+    <div class="faces">${[1, 2, 3, 4, 5].map(s => `<button class="facebtn${esel === s ? " on" : ""}${esel && esel !== s ? " dim" : ""}" data-energy="${s}" aria-label="Energy ${ENERGY[s].name}" aria-pressed="${esel === s}" title="${ENERGY[s].name}">${battery(s)}<span>${ENERGY[s].name}</span></button>`).join("")}</div></div>
   </section>`;
-  box.querySelectorAll("[data-mood]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.mood));
+  box.querySelectorAll("[data-mood]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.mood, "Mood"));
+  box.querySelectorAll("[data-energy]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.energy, "Energy"));
   renderDayCheck();
 }
 
@@ -1630,26 +1654,29 @@ function renderDayCheck() {
     });
   });
 }
-function logMoodTap(score) {
+function logMoodTap(score, kind) {
   D.moods = D.moods || [];
+  const energy = kind === "Energy";
+  const current = energy ? energySession : moodSession;
   // Changing your mind straight after tapping replaces that entry instead of adding another.
-  if (moodSession && Date.now() - moodSession.at < 5 * 60 * 1000) {
-    const prev = moodSession; D.moods = D.moods.filter(m => m !== prev.entry);
-    prev.ready.then(id => { if (id) call("removeMood", id).catch(() => {}); });
+  if (current && Date.now() - current.at < 5 * 60 * 1000) {
+    D.moods = D.moods.filter(m => m !== current.entry);
+    current.ready.then(id => { if (id) call("removeMood", id).catch(() => {}); });
   }
-  const entry = { id: "", date: D.today, time: nowTime(), score };
+  const entry = { id: "", date: D.today, time: nowTime(), score, kind: energy ? "Energy" : "Mood" };
   D.moods.push(entry);
-  const ready = call("logMood", score, device).then(id => { entry.id = id; cacheData(); return id; })
-    .catch(err => { D.moods = D.moods.filter(m => m !== entry); moodSession = null; renderMoodRow(); toast("Couldn't save mood: " + (err.message || err), true); return null; });
-  moodSession = { score, time: entry.time, at: Date.now(), entry, ready };
+  const ready = call("logMood", score, device, entry.kind).then(id => { entry.id = id; cacheData(); return id; })
+    .catch(err => { D.moods = D.moods.filter(m => m !== entry); if (energy) energySession = null; else moodSession = null; renderMoodRow(); toast("Couldn't save: " + (err.message || err), true); return null; });
+  const s = { score, time: entry.time, at: Date.now(), entry, ready };
+  if (energy) energySession = s; else moodSession = s;
   renderMoodRow();
   if (TAB === "mood") render();
 }
 
 // Daily averages, keyed by date.
-function moodDays() {
+function moodDays(list) {
   const days = {};
-  (D.moods || []).forEach(m => { (days[m.date] = days[m.date] || []).push(m.score); });
+  (list || moodList()).forEach(m => { (days[m.date] = days[m.date] || []).push(m.score); });
   const out = {};
   Object.keys(days).forEach(d => { out[d] = days[d].reduce((a, b) => a + b, 0) / days[d].length; });
   return out;
@@ -1658,9 +1685,10 @@ function avgOf(list) { return list.length ? list.reduce((a, b) => a + b, 0) / li
 function moodName(v) { return MOODS[Math.min(5, Math.max(1, Math.round(v)))].name; }
 function moodColour(v) { return MOODS[Math.min(5, Math.max(1, Math.round(v)))].colour; }
 function moodPanel() {
-  const all = D.moods || [];
-  if (!all.length) return `<div class="panel moodempty meta">Your mood history builds up here as you log from the Daily tab.</div>`;
-  const days = moodDays(), t = D.today;
+  const all = moodList(), en = energyList();
+  if (!all.length && !en.length) return `<div class="panel moodempty meta">Your mood and energy history builds up here as you log from the Daily tab.</div>`;
+  const days = moodDays(), edays = moodDays(en), t = D.today;
+  const eWeek = en.filter(m => m.date >= plusDays(t, -6)).map(m => m.score), eAvg = avgOf(eWeek);
   const inRange = (from, to) => all.filter(m => m.date >= from && m.date <= to).map(m => m.score);
   const week = inRange(plusDays(t, -6), t), prev = inRange(plusDays(t, -13), plusDays(t, -7)), today = inRange(t, t);
   const wAvg = avgOf(week), pAvg = avgOf(prev), tAvg = avgOf(today);
@@ -1669,15 +1697,17 @@ function moodPanel() {
   const stat = (v, label) => `<div>${v !== null ? `<span class="moodstat">${face(Math.round(v), 26)}<strong>${moodName(v)}</strong></span>` : `<strong class="num">–</strong>`}<span class="meta">${label}</span></div>`;
   const strip = `<section class="ccbar jobstats" aria-label="Mood summary"><div class="eyebrow">Mood</div><div class="jobnums">
     ${stat(tAvg, "today")}${stat(wAvg, "last 7 days")}
+    <div>${eAvg !== null ? `<span class="moodstat">${battery(Math.round(eAvg), 26)}<strong>${energyName(eAvg)}</strong></span>` : `<strong class="num">–</strong>`}<span class="meta">energy, last 7 days</span></div>
     <div><strong class="num">${week.length}</strong><span class="meta">check-ins this week · ${trend.toLowerCase()}</span></div></div></section>`;
 
-  // Last 7 days: one bar per day, height by average, with the day's check-in count.
+  // Last 7 days: mood bar and a slimmer energy bar for each day.
   const bars = [];
   for (let i = 6; i >= 0; i--) {
-    const d = plusDays(t, -i), v = days[d], n = all.filter(m => m.date === d).length;
+    const d = plusDays(t, -i), v = days[d], e = edays[d];
     const label = i === 0 ? "Today" : parseIso(d).toLocaleDateString("en-NZ", { weekday: "short" });
-    bars.push(`<div class="mbar" title="${v ? moodName(v) + ", " + n + " check-in" + (n === 1 ? "" : "s") : "No check-ins"}">
-      <div class="mbartrack">${v ? `<div class="mbarfill" style="height:${(v / 5) * 100}%;background:${moodColour(v)}"></div>` : ""}</div>
+    bars.push(`<div class="mbar" title="${v ? "Mood " + moodName(v).toLowerCase() : "No mood"}${e ? ", energy " + energyName(e).toLowerCase() : ""}">
+      <div class="mbarpair"><div class="mbartrack">${v ? `<div class="mbarfill" style="height:${(v / 5) * 100}%;background:${moodColour(v)}"></div>` : ""}</div>
+      <div class="mbartrack ebar">${e ? `<div class="mbarfill" style="height:${(e / 5) * 100}%;background:${energyColour(e)}"></div>` : ""}</div></div>
       <span class="meta">${label}</span></div>`);
   }
   // Last 30 days as a colour strip.
@@ -1688,15 +1718,17 @@ function moodPanel() {
   }
   // Patterns: time of day and day of week, from the last 120 days.
   const slots = [["Morning", 5, 12], ["Afternoon", 12, 17], ["Evening", 17, 22], ["Night", 22, 29]];
+  const inSlot = (m, a, b) => { let hr = +m.time.slice(0, 2); if (hr < 5) hr += 24; return hr >= a && hr < b; };
   const slotRows = slots.map(([name, a, b]) => {
-    const list = all.filter(m => { let hr = +m.time.slice(0, 2); if (hr < 5) hr += 24; return hr >= a && hr < b; }).map(m => m.score);
-    return [name, avgOf(list), list.length];
+    const list = all.filter(m => inSlot(m, a, b)).map(m => m.score), el = en.filter(m => inSlot(m, a, b)).map(m => m.score);
+    return [name, avgOf(list), list.length, avgOf(el)];
   }).filter(r => r[2]);
   const dows = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((name, i) => {
-    const list = all.filter(m => (parseIso(m.date).getDay() + 6) % 7 === i).map(m => m.score);
-    return [name, avgOf(list), list.length];
+    const onDow = m => (parseIso(m.date).getDay() + 6) % 7 === i;
+    const list = all.filter(onDow).map(m => m.score), el = en.filter(onDow).map(m => m.score);
+    return [name, avgOf(list), list.length, avgOf(el)];
   }).filter(r => r[2]);
-  const hbar = ([name, v, n]) => `<div class="mhrow"><span>${name}</span><div class="mhtrack"><div class="mhfill" style="width:${(v / 5) * 100}%;background:${moodColour(v)}"></div></div><span class="meta">${moodName(v)} · ${n}</span></div>`;
+  const hbar = ([name, v, n, e]) => `<div class="mhrow"><span>${name}</span><div class="mhtrack"><div class="mhfill" style="width:${(v / 5) * 100}%;background:${moodColour(v)}"></div></div><span class="meta">${moodName(v)}${e !== null ? ` · energy ${energyName(e).toLowerCase()}` : ""}</span></div>`;
 
   // What you did: days each thing happened (last 30) and average mood on those days vs other days with a mood.
   const did = (D.dayItems || []).map(it => {
@@ -1704,15 +1736,17 @@ function moodPanel() {
     const recent = [...doneDays].filter(d => d >= plusDays(t, -29)).length;
     const withM = Object.keys(days).filter(d => doneDays.has(d)).map(d => days[d]);
     const without = Object.keys(days).filter(d => !doneDays.has(d)).map(d => days[d]);
-    return { it, recent, on: avgOf(withM), off: avgOf(without), n: withM.length };
+    const withE = Object.keys(edays).filter(d => doneDays.has(d)).map(d => edays[d]);
+    const withoutE = Object.keys(edays).filter(d => !doneDays.has(d)).map(d => edays[d]);
+    return { it, recent, on: avgOf(withM), off: avgOf(without), n: withM.length, eon: avgOf(withE), eoff: avgOf(withoutE), en: withE.length };
   }).filter(r => r.recent || r.n);
   const didRows = did.map(r => `<div class="didrow"><span>${esc(r.it)}</span><span class="meta">${r.recent} day${r.recent === 1 ? "" : "s"} in the last 30</span>
-    <span class="meta">${r.on !== null && r.off !== null && r.n >= 3 ? `Mood ${moodName(r.on).toLowerCase()} on those days, ${moodName(r.off).toLowerCase()} otherwise` : "Mood comparison after 3 days"}</span></div>`).join("");
+    <span class="meta">${r.on !== null && r.off !== null && r.n >= 3 ? `Mood ${moodName(r.on).toLowerCase()} on those days, ${moodName(r.off).toLowerCase()} otherwise` : "Mood comparison after 3 days"}${r.eon !== null && r.eoff !== null && r.en >= 3 ? `. Energy ${energyName(r.eon).toLowerCase()}, ${energyName(r.eoff).toLowerCase()} otherwise` : ""}</span></div>`).join("");
 
   return strip
     + (didRows ? sec("moodwhat", "What you did", "", didRows) : "")
-    + sec("moodweek", "Last 7 days", "", `<div class="mbars">${bars.join("")}</div>`)
-    + sec("moodmonth", "Last 30 days", "", `<div class="mcells">${cells.join("")}</div><div class="mlegend meta">${[1, 2, 3, 4, 5].map(s => `<span><i style="background:${MOODS[s].colour}"></i>${MOODS[s].name}</span>`).join("")}</div>`)
+    + sec("moodweek", "Last 7 days", "", `<div class="mbars">${bars.join("")}</div><div class="mlegend meta"><span><i style="background:${MOODS[4].colour}"></i>Mood</span><span><i style="background:${ENERGY[4].colour}"></i>Energy</span></div>`)
+    + sec("moodmonth", "Last 30 days", "", `<div class="mcells">${cells.join("")}</div><div class="mlegend meta">${[1, 2, 3, 4, 5].map(s => `<span><i style="background:${MOODS[s].colour}"></i>${MOODS[s].name}</span>`).join("")}</div><div class="meta" style="margin-top:4px">Colours show mood.</div>`)
     + sec("moodtime", "Patterns", "", `<div class="eyebrow">Time of day</div>${slotRows.map(hbar).join("")}<div class="eyebrow" style="margin-top:10px">Day of the week</div>${dows.map(hbar).join("")}`);
 }
 
@@ -1771,7 +1805,7 @@ if (APP) {
   // Save what's on screen when the app is put away, and update when it's opened again after a few minutes.
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") cacheData();
-    else if (Date.now() - (loadApp.last || 0) > 3 * 60 * 1000) { moodSession = null; loadApp(false); }
+    else if (Date.now() - (loadApp.last || 0) > 3 * 60 * 1000) { moodSession = null; energySession = null; loadApp(false); }
   });
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
