@@ -41,6 +41,11 @@ li.headsup{color:var(--muted)}
 .mealleft{color:var(--muted);font-size:.85rem;white-space:nowrap}
 .oventag{margin-left:4px;color:#b5523f;background:#b5523f1f}
 .atebtn{font-size:.8rem;padding:4px 10px;white-space:nowrap}
+.daycheck{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding-top:8px;border-top:1px solid rgba(60,50,30,.07)}
+.daycheck .gobtn{margin-left:0;font-size:.78rem;padding:4px 10px}
+.dayswitch{font-size:.78rem;margin-right:4px;text-decoration:underline dotted;text-underline-offset:3px}
+.didrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
+@media (min-width:760px){.didrow{grid-template-columns:12rem 12rem 1fr;align-items:center}}
 .moodrow{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px}
 .moodq{font-weight:600;font-size:.95rem}
 .faces{display:flex;gap:4px}
@@ -306,7 +311,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true };
+let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -1391,7 +1396,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
+  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
@@ -1540,6 +1545,34 @@ function renderMoodRow() {
     <div class="faces">${[1, 2, 3, 4, 5].map(s => `<button class="facebtn${sel === s ? " on" : ""}${sel && sel !== s ? " dim" : ""}" data-mood="${s}" aria-label="${MOODS[s].name}" aria-pressed="${sel === s}" title="${MOODS[s].name}">${face(s)}<span>${MOODS[s].name}</span></button>`).join("")}</div>
   </section>`;
   box.querySelectorAll("[data-mood]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.mood));
+  renderDayCheck();
+}
+
+/* Day check-in: what you actually did. Today by default; switch to yesterday if you forgot. */
+let dayFor = "today";
+function dayCheckDate() { return dayFor === "today" ? D.today : plusDays(D.today, -1); }
+function didOn(date, item) { return (D.dayLog || []).some(x => x.date === date && x.item === item); }
+function renderDayCheck() {
+  const items = D.dayItems || [];
+  if (!items.length) return;
+  const date = dayCheckDate();
+  const row = document.querySelector("#moodrow .moodrow");
+  if (!row) return;
+  const div = document.createElement("div");
+  div.className = "daycheck";
+  div.innerHTML = `<button class="linkbtn subtle dayswitch" id="daySwitch">${dayFor === "today" ? "Today" : "Yesterday"}</button>`
+    + items.map(it => { const on = didOn(date, it); return `<button class="gobtn daytog${on ? " on" : ""}" data-day="${esc(it)}" aria-pressed="${on}">${esc(it)}</button>`; }).join("");
+  row.appendChild(div);
+  $("daySwitch").onclick = () => { dayFor = dayFor === "today" ? "yesterday" : "today"; renderMoodRow(); };
+  div.querySelectorAll("[data-day]").forEach(b => b.onclick = () => {
+    const it = b.dataset.day, on = !didOn(date, it);
+    D.dayLog = D.dayLog || [];
+    if (on) D.dayLog.push({ date, item: it }); else D.dayLog = D.dayLog.filter(x => !(x.date === date && x.item === it));
+    renderMoodRow(); cacheData();
+    save("setDayItem", [date, it, on], () => {
+      if (on) D.dayLog = D.dayLog.filter(x => !(x.date === date && x.item === it)); else D.dayLog.push({ date, item: it });
+    });
+  });
 }
 function logMoodTap(score) {
   D.moods = D.moods || [];
@@ -1609,7 +1642,19 @@ function moodPanel() {
   }).filter(r => r[2]);
   const hbar = ([name, v, n]) => `<div class="mhrow"><span>${name}</span><div class="mhtrack"><div class="mhfill" style="width:${(v / 5) * 100}%;background:${moodColour(v)}"></div></div><span class="meta">${moodName(v)} · ${n}</span></div>`;
 
+  // What you did: days each thing happened (last 30) and average mood on those days vs other days with a mood.
+  const did = (D.dayItems || []).map(it => {
+    const doneDays = new Set((D.dayLog || []).filter(x => x.item === it).map(x => x.date));
+    const recent = [...doneDays].filter(d => d >= plusDays(t, -29)).length;
+    const withM = Object.keys(days).filter(d => doneDays.has(d)).map(d => days[d]);
+    const without = Object.keys(days).filter(d => !doneDays.has(d)).map(d => days[d]);
+    return { it, recent, on: avgOf(withM), off: avgOf(without), n: withM.length };
+  }).filter(r => r.recent || r.n);
+  const didRows = did.map(r => `<div class="didrow"><span>${esc(r.it)}</span><span class="meta">${r.recent} day${r.recent === 1 ? "" : "s"} in the last 30</span>
+    <span class="meta">${r.on !== null && r.off !== null && r.n >= 3 ? `Mood ${moodName(r.on).toLowerCase()} on those days, ${moodName(r.off).toLowerCase()} otherwise` : "Mood comparison after 3 days"}</span></div>`).join("");
+
   return strip
+    + (didRows ? sec("moodwhat", "What you did", "", didRows) : "")
     + sec("moodweek", "Last 7 days", "", `<div class="mbars">${bars.join("")}</div>`)
     + sec("moodmonth", "Last 30 days", "", `<div class="mcells">${cells.join("")}</div><div class="mlegend meta">${[1, 2, 3, 4, 5].map(s => `<span><i style="background:${MOODS[s].colour}"></i>${MOODS[s].name}</span>`).join("")}</div>`)
     + sec("moodtime", "Patterns", "", `<div class="eyebrow">Time of day</div>${slotRows.map(hbar).join("")}<div class="eyebrow" style="margin-top:10px">Day of the week</div>${dows.map(hbar).join("")}`);
