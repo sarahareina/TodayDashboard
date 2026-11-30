@@ -63,6 +63,8 @@ li.headsup{color:var(--muted)}
 .hourchips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;flex-basis:100%;justify-content:flex-end}
 .hourchips .gobtn{margin-left:0;font-size:.78rem;padding:4px 10px;min-width:38px}
 .hourchips .meta{margin-right:2px}
+.hoursel{min-width:7rem;font-size:16px}
+.hoursel.on{border-color:var(--good);background:var(--good-soft);color:var(--good);font-weight:600}
 .mline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 16px;flex-basis:100%}
 .mline + .mline{padding-top:6px;border-top:1px solid rgba(60,50,30,.07)}
 .mbarpair{display:flex;gap:3px;align-items:flex-end;width:100%;justify-content:center}
@@ -1699,14 +1701,14 @@ function renderMoodRow() {
 
 /* Sleep: asked until both are logged for the night, then hidden until 5am the next day. */
 const SLEEPQ = [null, "Terrible", "Poor", "Okay", "Good", "Great"];
-const HOURS = [[4, "<5"], [5, "5"], [6, "6"], [7, "7"], [8, "8"], [9, "9+"]];
+const HOURS = [[4, "Under 5"], ...[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5].map(v => [v, String(v)]), [10, "10+"]];
 let sleepTouched = false; // keeps the row visible after logging until the app is reopened
 function sleepDate() {
   const hr = +new Date().toLocaleTimeString("en-GB", { timeZone: "Pacific/Auckland", hour: "2-digit", hour12: false }).slice(0, 2);
   return hr < 5 ? plusDays(D.today, -1) : D.today;
 }
 function sleepFor(date) { return (D.sleep || []).find(s => s.date === date); }
-function hoursLabel(v) { return v >= 9 ? "9h+" : v <= 4 ? "<5h" : Math.round(v) + "h"; }
+function hoursLabel(v) { return v >= 10 ? "10h+" : v <= 4 ? "<5h" : (Math.round(v * 2) / 2) + "h"; }
 function renderSleepLine(row) {
   if (!row) return;
   const date = sleepDate(), s = sleepFor(date) || {};
@@ -1717,7 +1719,7 @@ function renderSleepLine(row) {
   div.className = "mline";
   div.innerHTML = `<span class="moodq">${done ? `Slept ${hoursLabel(hrs)}, ${SLEEPQ[q].toLowerCase()}` : "How did you sleep?"}</span>
     <div class="faces">${[1, 2, 3, 4, 5].map(n => `<button class="facebtn${q === n ? " on" : ""}${q && q !== n ? " dim" : ""}" data-sleepq="${n}" aria-label="Slept ${SLEEPQ[n]}" aria-pressed="${q === n}">${face(n)}<span>${SLEEPQ[n]}</span></button>`).join("")}</div>
-    <div class="hourchips"><span class="meta">Hours</span>${HOURS.map(([v, l]) => `<button class="gobtn${hrs === v ? " on" : ""}" data-sleeph="${v}" aria-pressed="${hrs === v}">${l}</button>`).join("")}</div>`;
+    <div class="hourchips"><label class="meta" for="sleepHours">Hours</label><select id="sleepHours" class="todoselect hoursel${hrs ? " on" : ""}">${hrs ? "" : `<option value="" selected>Pick</option>`}${HOURS.map(([v, l]) => `<option value="${v}" ${hrs === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>`;
   const check = row.querySelector(".daycheck");
   row.insertBefore(div, check || null);
   const set = (field, value) => {
@@ -1729,7 +1731,7 @@ function renderSleepLine(row) {
     save("logSleep", [date, field, value], () => { e[key] = old; });
   };
   div.querySelectorAll("[data-sleepq]").forEach(b => b.onclick = () => set("Quality", +b.dataset.sleepq));
-  div.querySelectorAll("[data-sleeph]").forEach(b => b.onclick = () => set("Hours", +b.dataset.sleeph));
+  div.querySelector("#sleepHours").onchange = e => { if (e.target.value) set("Hours", +e.target.value); };
 }
 
 /* Day check-in: what you actually did. Today by default; switch to yesterday if you forgot. */
