@@ -536,7 +536,7 @@ function render() {
 
     <div class="tabpanel" data-panel="finances" ${TAB === "finances" ? "" : "hidden"}>
       <div class="finhead">${paydayText()}</div>
-      ${ccBar() ? sec("ccpayoff", `Credit card payoff${available(needed) ? ` <span class="meta giftcount">${available(needed).total < 0 ? "-" : ""}${money(Math.abs(available(needed).total))} available</span>` : ""}`, "", ccBar() + availableBlock(needed)) : ""}
+      ${ccBar() ? sec("ccpayoff", "Credit card payoff", "", ccBar() + availableBlock(needed)) : ""}
     <div class="grid">
       ${sec("bills", "Bills and subscriptions", `<span class="chip num ${tally.total && paidCount >= tally.total ? "good" : "amber"}">${tally.total && paidCount >= tally.total ? "All done" : `${paidCount} of ${tally.total} checked`}</span>`, `
         <div id="bills"></div>
