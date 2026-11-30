@@ -494,7 +494,7 @@ function render() {
     if (friday <= today && !rentPaidSet.has(isoOf(d))) rentDue++;
   }
 
-  const finAlerts = (rentDue ? 1 : 0) + (balancesStale() ? 1 : 0) + (checkinDue() ? 1 : 0);
+  const finAlerts = (rentDue ? 1 : 0) + (balancesStale() ? 1 : 0) + (checkinDue() ? 1 : 0) + (renewalsDue() ? 1 : 0);
   $("app").innerHTML = `
     <header>
       <div>
@@ -528,7 +528,6 @@ function render() {
     ${sec("today", "Today", "", `<div id="calToday"></div>`)}
     ${sec("upcoming", "Coming up", "", `<div class="meta">Next 7 days</div><div id="calUpcoming"></div>`)}
     ${sec("dance", "Upcoming dance events", "", `<div class="meta">Next 30 days</div><div id="calDance"></div>`)}
-    ${sec("renewals", `Renewals${renewalsDue() ? `<span class="notify" title="Renewals coming up">${renewalsDue()}</span>` : ""}`, "", `<div id="renewals"></div>`)}
     ${sec("birthdays", `Birthdays and anniversaries${birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""}`, "", `<div id="birthdays"></div>`)}
     ${sec("review", "Last 7 days", `<span class="meta">Rolling</span>`, `<div id="review"></div>`)}
     ${sec("inboxes", "Inboxes", `<span class="meta">Inbox zero this cycle</span>`, `<ul class="plain" id="inboxes"></ul>`)}
@@ -538,6 +537,7 @@ function render() {
       <div class="finhead">${paydayText()}</div>
       ${ccBar() ? sec("ccpayoff", "Credit card payoff", "", ccBar() + availableBlock(needed)) : ""}
       ${leaveSet() ? sec("leave", "Annual leave", "", `<div id="leave"></div>`) : ""}
+      ${sec("renewals", `Renewals${renewalsDue() ? `<span class="notify" title="Renewals coming up">${renewalsDue()}</span>` : ""}`, "", `<div id="renewals"></div>`)}
     <div class="grid">
       ${sec("bills", "Bills and subscriptions", `<span class="chip num ${tally.total && paidCount >= tally.total ? "good" : "amber"}">${tally.total && paidCount >= tally.total ? "All done" : `${paidCount} of ${tally.total} checked`}</span>`, `
         <div id="bills"></div>
@@ -1292,8 +1292,9 @@ function renderJobs() {
 }
 
 /* Renewals and birthdays */
-const REPEATS = ["Yearly", "Every 2 years", "Every 5 years", "Every 10 years", "One-off"];
-const REPEAT_YEARS = { "Yearly": 1, "Every 2 years": 2, "Every 5 years": 5, "Every 10 years": 10, "One-off": 0 };
+const REPEATS = ["Monthly", "Every 3 months", "Every 6 months", "Yearly", "Every 2 years", "Every 5 years", "Every 10 years", "One-off"];
+// How many months each repeat covers (0 = one-off).
+const REPEAT_MONTHS = { "Monthly": 1, "Every 3 months": 3, "Every 6 months": 6, "Yearly": 12, "Every 2 years": 24, "Every 5 years": 60, "Every 10 years": 120, "One-off": 0 };
 let editingRenewal = null, editingGift = null;
 const daysUntil = iso => Math.round((parseIso(iso) - parseIso(D.today)) / 864e5);
 // A renewal needs attention once it's inside its reminder window (or overdue).
@@ -1311,7 +1312,7 @@ function whenText(days) {
   if (days === 1) return "tomorrow";
   return `in ${days} days`;
 }
-function plusYears(iso, n) { const d = parseIso(iso); d.setFullYear(d.getFullYear() + n); return isoOf(d); }
+function plusMonths(iso, n) { const d = parseIso(iso), day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + n); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); return isoOf(d); }
 
 function serverApply(fn, args, btn) {
   if (btn) btn.disabled = true;
@@ -1340,7 +1341,7 @@ function renderRenewals() {
         <div class="jobmain"><strong>${esc(r.name)}</strong> <span class="meta">${r.repeats.toLowerCase()}${r.cost ? ` · ${money(r.cost)}` : ""}</span>
           <div class="meta"><span class="num">${r.due ? fmtDue(parseIso(r.due)) : ""}</span> · ${r.due ? whenText(daysUntil(r.due)) : ""}${r.notes ? ` · ${esc(r.notes)}` : ""}</div></div>
         <div class="jobside">
-          ${REPEAT_YEARS[r.repeats] ? `<button class="linkbtn" data-renewed="${esc(r.id)}">Renewed</button>` : ""}
+          ${REPEAT_MONTHS[r.repeats] ? `<button class="linkbtn" data-renewed="${esc(r.id)}">Renewed</button>` : ""}
           <button class="linkbtn" data-redit="${esc(r.id)}">Edit</button>
           <button class="linkbtn danger" data-rremove="${esc(r.id)}">Remove</button>
         </div>
@@ -1349,7 +1350,7 @@ function renderRenewals() {
   const find = id => list.find(r => r.id === id);
   box.querySelectorAll("[data-renewed]").forEach(b => b.onclick = () => {
     const r = find(b.dataset.renewed);
-    serverApply("updateRenewal", [r.id, { ...r, due: plusYears(r.due, REPEAT_YEARS[r.repeats]) }], b);
+    serverApply("updateRenewal", [r.id, { ...r, due: plusMonths(r.due, REPEAT_MONTHS[r.repeats]) }], b);
   });
   box.querySelectorAll("[data-redit]").forEach(b => b.onclick = () => { editingRenewal = b.dataset.redit; renderRenewals(); });
   box.querySelectorAll("[data-rcancel]").forEach(b => b.onclick = () => { editingRenewal = null; renderRenewals(); });
@@ -1483,8 +1484,8 @@ function renderSetAside() {
     else if (b.frequency === "Quarterly") rows.push({ name: b.name, per: Number(b.amount) / 3, note: `${money(b.amount)} a quarter` });
   });
   (D.renewals || []).forEach(r => {
-    const yrs = REPEAT_YEARS[r.repeats];
-    if (r.cost && yrs) rows.push({ name: r.name, per: r.cost / (12 * yrs), note: `${money(r.cost)} ${r.repeats.toLowerCase()}` });
+    const months = REPEAT_MONTHS[r.repeats];
+    if (r.cost && months) rows.push({ name: r.name, per: r.cost / months, note: `${money(r.cost)} ${r.repeats.toLowerCase()}` });
   });
   const total = rows.reduce((a, r) => a + r.per, 0);
   box.innerHTML = `
