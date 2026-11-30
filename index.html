@@ -537,6 +537,7 @@ function render() {
     <div class="tabpanel" data-panel="finances" ${TAB === "finances" ? "" : "hidden"}>
       <div class="finhead">${paydayText()}</div>
       ${ccBar() ? sec("ccpayoff", "Credit card payoff", "", ccBar() + availableBlock(needed)) : ""}
+      ${leaveSet() ? sec("leave", "Annual leave", "", `<div id="leave"></div>`) : ""}
     <div class="grid">
       ${sec("bills", "Bills and subscriptions", `<span class="chip num ${tally.total && paidCount >= tally.total ? "good" : "amber"}">${tally.total && paidCount >= tally.total ? "All done" : `${paidCount} of ${tally.total} checked`}</span>`, `
         <div id="bills"></div>
@@ -588,7 +589,7 @@ function render() {
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderChatLinks(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderChatLinks(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => { if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key); OPEN[d.dataset.key] = d.open; saveOpen(); });
   });
@@ -1010,6 +1011,63 @@ function payoffProjection(owing) {
 }
 
 // Always-visible credit card payoff bar: the filled part is what's owing, shrinking towards zero.
+/* ---------- Annual leave ----------
+   Settings rows: leave|balance (weeks, as entered), leave|asof (date entered), leave|accrual (weeks added on the 15th),
+   leave|retained (weeks work always holds back). Accruals on each 15th after the entered date are added automatically. */
+const LEAVE_DAYS_PER_WEEK = 5;
+function leaveSet() { return (D.settings || {})["leave|balance"] !== undefined && (D.settings || {})["leave|balance"] !== ""; }
+function leaveNum(k, dflt) { const v = parseFloat((D.settings || {})["leave|" + k]); return isNaN(v) ? dflt : v; }
+// Number of 15ths after `from` (exclusive) up to and including `to`.
+function fifteenthsBetween(from, to) {
+  let n = 0; const d = parseIso(from); d.setDate(15);
+  if (parseIso(from) >= d) d.setMonth(d.getMonth() + 1);
+  const end = parseIso(to);
+  while (d <= end) { n++; d.setMonth(d.getMonth() + 1); }
+  return n;
+}
+function leaveAt(date) {
+  const asof = (D.settings || {})["leave|asof"] || D.today;
+  return leaveNum("balance", 0) + fifteenthsBetween(asof, date) * leaveNum("accrual", 4 / 12);
+}
+const wk = v => (Math.round(v * 1000) / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
+const daysOf = v => Math.round(v * LEAVE_DAYS_PER_WEEK * 10) / 10;
+let leaveEditing = false;
+function renderLeave() {
+  const box = $("leave");
+  if (!leaveSet()) { box.innerHTML = ""; return; }
+  const kept = leaveNum("retained", 0.2), bal = leaveAt(D.today), usable = Math.max(0, bal - kept);
+  const next = []; const d = parseIso(D.today); if (d.getDate() >= 15) d.setMonth(d.getMonth() + 1); d.setDate(15);
+  for (let i = 0; i < 4; i++) { const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-15"; next.push(iso); d.setMonth(d.getMonth() + 1); }
+  const asof = (D.settings || {})["leave|asof"];
+  box.innerHTML = `<div class="ccbar-top"><span class="eyebrow">Usable now</span><span><strong class="num">${daysOf(usable)} days</strong> <span class="meta">${wk(usable)} weeks</span></span></div>
+    <div class="acct-grid availgrid" style="margin-top:8px">
+      <span class="meta">Balance</span><span class="num">${wk(bal)} weeks (${daysOf(bal)} days)</span>
+      <span class="meta">Held back by work</span><span class="num">${wk(kept)} weeks</span>
+      <span class="meta">Adds on the 15th</span><span class="num">${wk(leaveNum("accrual", 4 / 12))} weeks (${daysOf(leaveNum("accrual", 4 / 12))} days)</span>
+    </div>
+    <div class="eyebrow" style="margin-top:12px">Usable after</div>
+    <div class="acct-grid availgrid">${next.map(n => `<span class="meta">${parseIso(n).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" })}</span><span class="num">${daysOf(Math.max(0, leaveAt(n) - kept))} days</span>`).join("")}</div>
+    <div class="reimb-actions" style="margin-top:10px">${leaveEditing
+      ? `<input id="leaveInput" class="balinput num" inputmode="decimal" value="${wk(bal)}" aria-label="Leave balance in weeks"><span class="meta">weeks, as shown on your payslip or HR system</span>`
+      : `<button class="linkbtn" id="leaveEdit">Update balance</button><span class="meta">Entered ${asof ? parseIso(asof).toLocaleDateString("en-NZ", { day: "numeric", month: "short" }) : ""}; days assume a 5-day week</span>`}</div>`;
+  if ($("leaveEdit")) $("leaveEdit").onclick = () => { leaveEditing = true; renderLeave(); $("leaveInput").focus(); $("leaveInput").select(); };
+  const inp = document.getElementById("leaveInput");
+  if (inp) {
+    let done = false;
+    const commit = () => {
+      if (done) return; done = true; leaveEditing = false;
+      const v = parseFloat(inp.value);
+      if (isNaN(v)) { renderLeave(); return; }
+      const oldB = D.settings["leave|balance"], oldA = D.settings["leave|asof"];
+      D.settings["leave|balance"] = String(v); D.settings["leave|asof"] = D.today; cacheData(); renderLeave();
+      save("setSetting", ["leave|balance", String(v)], () => { D.settings["leave|balance"] = oldB; D.settings["leave|asof"] = oldA; renderLeave(); });
+      call("setSetting", "leave|asof", D.today).catch(() => {});
+    };
+    inp.onkeydown = e => { if (e.key === "Enter") commit(); if (e.key === "Escape") { leaveEditing = false; renderLeave(); } };
+    inp.onblur = commit;
+  }
+}
+
 // Total available: Income balance, less bills still to come out of Income this cycle,
 // less what's owing on the credit card (including card bills still to come).
 function available(needed) {
@@ -1478,7 +1536,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, gifts: { name: "Christmas gifts", days: 14 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
+  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, leave: { name: "Annual leave", days: 30 }, gifts: { name: "Christmas gifts", days: 14 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
