@@ -54,6 +54,8 @@ li.headsup{color:var(--muted)}
 .didrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 @media (min-width:760px){.didrow{grid-template-columns:12rem 12rem 1fr;align-items:center}}
 #moodrow .moodrow{border:0;background:none;padding:0;margin:0}
+.availbox{margin-top:14px;padding-top:12px;border-top:1px solid rgba(60,50,30,.07);display:grid;gap:8px}
+.availgrid{grid-template-columns:1fr auto}
 .giftlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:2px 16px;margin-bottom:10px}
 .giftlist li{display:flex;align-items:center;gap:10px;padding:6px 0}
 .giftcount{font-weight:400;margin-left:6px}
@@ -534,7 +536,7 @@ function render() {
 
     <div class="tabpanel" data-panel="finances" ${TAB === "finances" ? "" : "hidden"}>
       <div class="finhead">${paydayText()}</div>
-      ${ccBar() ? sec("ccpayoff", "Credit card payoff", "", ccBar()) : ""}
+      ${ccBar() ? sec("ccpayoff", `Credit card payoff${available(needed) ? ` <span class="meta giftcount">${available(needed).total < 0 ? "-" : ""}${money(Math.abs(available(needed).total))} available</span>` : ""}`, "", ccBar() + availableBlock(needed)) : ""}
     <div class="grid">
       ${sec("bills", "Bills and subscriptions", `<span class="chip num ${tally.total && paidCount >= tally.total ? "good" : "amber"}">${tally.total && paidCount >= tally.total ? "All done" : `${paidCount} of ${tally.total} checked`}</span>`, `
         <div id="bills"></div>
@@ -1008,6 +1010,34 @@ function payoffProjection(owing) {
 }
 
 // Always-visible credit card payoff bar: the filled part is what's owing, shrinking towards zero.
+// Total available: Income balance, less bills still to come out of Income this cycle,
+// less what's owing on the credit card (including card bills still to come).
+function available(needed) {
+  const bal = {}; (D.balances || []).forEach(x => { bal[x.account] = x; });
+  const inc = bal["Income"], cc = bal["Credit card"];
+  if (!inc || inc.balance == null) return null;
+  const due = k => (needed && needed.groups[k] ? needed.groups[k].total : 0);
+  const incBills = due("Income");
+  const owing = cc && cc.balance != null && cc.limit ? Math.max(0, cc.limit - cc.balance) : 0;
+  const ccBills = due("Credit card");
+  const total = Math.round((inc.balance - incBills - owing - ccBills) * 100) / 100;
+  return { income: inc.balance, incBills, owing, ccBills, total };
+}
+function availableBlock(needed) {
+  const a = available(needed);
+  if (!a) return "";
+  return `<div class="availbox">
+    <div class="ccbar-top"><span class="eyebrow">Total available</span><strong class="num ${a.total < 0 ? "short" : ""}">${a.total < 0 ? "-" : ""}${money(Math.abs(a.total))}</strong></div>
+    <div class="acct-grid availgrid">
+      <span class="meta">Income account</span><span class="num">${money(a.income)}</span>
+      <span class="meta">Bills still to come from Income</span><span class="num">-${money(a.incBills)}</span>
+      <span class="meta">Credit card owing</span><span class="num">-${money(a.owing)}</span>
+      ${a.ccBills ? `<span class="meta">Card bills still to come</span><span class="num">-${money(a.ccBills)}</span>` : ""}
+    </div>
+    <div class="meta">Based on the balances you last entered and bills not yet ticked this cycle.</div>
+  </div>`;
+}
+
 function ccBar() {
   const cc = (D.balances || []).find(x => x.account === "Credit card");
   if (!cc || cc.balance == null || !cc.limit) return "";
