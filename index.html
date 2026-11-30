@@ -54,6 +54,9 @@ li.headsup{color:var(--muted)}
 .didrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 @media (min-width:760px){.didrow{grid-template-columns:12rem 12rem 1fr;align-items:center}}
 #moodrow .moodrow{border:0;background:none;padding:0;margin:0}
+.giftlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:2px 16px;margin-bottom:10px}
+.giftlist li{display:flex;align-items:center;gap:10px;padding:6px 0}
+.giftcount{font-weight:400;margin-left:6px}
 .applied li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .appmain{flex:1;min-width:0}
 .appdate{white-space:nowrap}
@@ -330,7 +333,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true };
+let OPEN = { todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -516,6 +519,8 @@ function render() {
         <button class="primary" type="submit">Add</button>
       </form>`)}
 
+    ${giftSeason() ? sec("gifts", `Christmas gifts <span class="meta giftcount">${giftCount()}</span>`, "", `<div id="gifts"></div>`) : ""}
+
     ${sec("today", "Today", "", `<div id="calToday"></div>`)}
     ${sec("upcoming", "Coming up", "", `<div class="meta">Next 7 days</div><div id="calUpcoming"></div>`)}
     ${sec("dance", "Upcoming dance events", "", `<div class="meta">Next 30 days</div><div id="calDance"></div>`)}
@@ -579,7 +584,7 @@ function render() {
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderChatLinks(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderChatLinks(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => { if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key); OPEN[d.dataset.key] = d.open; saveOpen(); });
   });
@@ -1441,7 +1446,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
+  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, gifts: { name: "Christmas gifts", days: 14 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
@@ -1576,6 +1581,34 @@ function bindMeals() {
 function renderChatLinks() {
   const links = Object.keys(D.settings || {}).filter(k => k.startsWith("chat|") && /^https:\/\//.test(D.settings[k]));
   $("chatlinks").innerHTML = links.length ? links.map(k => `<a class="chatlink" href="${esc(D.settings[k])}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>${esc(k.slice(5))}</a>`).join("") : "";
+}
+
+/* ---------- Christmas gifts ----------
+   Shows 1 Nov to 26 Dec. The list is the Settings row "christmas|list" (comma separated);
+   ticks are saved per year as "gift|<year>|<name>", so it starts fresh each Christmas. */
+const giftYear = () => D.today.slice(0, 4);
+function giftSeason() { const md = D.today.slice(5); return md >= "11-01" && md <= "12-26"; }
+function giftPeople() { return String((D.settings || {})["christmas|list"] || "").split(",").map(s => s.trim()).filter(Boolean); }
+const giftKey = n => "gift|" + giftYear() + "|" + n;
+const giftDone = n => (D.settings || {})[giftKey(n)] === "yes";
+function giftCount() { const p = giftPeople(); return p.length ? `${p.filter(giftDone).length} of ${p.length}` : ""; }
+function renderGifts() {
+  const box = $("gifts"), people = giftPeople();
+  box.innerHTML = `<ul class="plain giftlist">${people.map((n, i) => `<li><input type="checkbox" class="check" id="gift-${i}" data-gift="${esc(n)}" ${giftDone(n) ? "checked" : ""}><label for="gift-${i}" class="${giftDone(n) ? "muted" : ""}" style="${giftDone(n) ? "text-decoration:line-through" : ""}">${esc(n)}</label></li>`).join("")}</ul>
+    <form class="addrow" id="giftAdd"><input id="giftName" placeholder="Add a person" aria-label="Add a person" autocomplete="off"><button class="primary" type="submit">Add</button></form>`;
+  box.querySelectorAll("[data-gift]").forEach(c => c.onchange = () => {
+    const n = c.dataset.gift, k = giftKey(n), v = c.checked ? "yes" : "";
+    D.settings = D.settings || {}; D.settings[k] = v; cacheData(); render();
+    save("setSetting", [k, v], () => { D.settings[k] = v ? "" : "yes"; });
+  });
+  $("giftAdd").onsubmit = e => {
+    e.preventDefault();
+    const n = $("giftName").value.trim();
+    if (!n || people.includes(n)) return;
+    const list = [...people, n].join(", ");
+    D.settings["christmas|list"] = list; cacheData(); render();
+    save("setSetting", ["christmas|list", list], () => {});
+  };
 }
 
 /* ---------- Last 7 days (rolling review) ---------- */
