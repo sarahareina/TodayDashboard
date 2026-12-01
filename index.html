@@ -141,6 +141,18 @@ select.unset{color:var(--warn);border-color:var(--warn)}
 .chip.manual{background:var(--amber-soft);color:var(--amber)}
 .chip.tax{background:var(--tax-soft);color:var(--tax)}
 .chip.note{background:var(--accent-soft);color:var(--accent)}
+.mrlist{display:grid;gap:10px}
+.mrcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:6px;background:var(--bg)}
+.mrcard.needs{border-color:var(--amber)}
+.mrtop{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.mrfrom{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mrsubj{font-size:.92rem}
+.mrprop{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline;font-size:.86rem}
+.mrbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mrbtns button{padding:5px 10px;font-size:.84rem}
+.mrelse{display:flex;gap:6px}
+.mrelse input{flex:1;min-width:0;font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg)}
+.mrdone{font-size:.86rem;display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:4px 0;border-top:1px dashed var(--line)}
 .chip.good{background:var(--good-soft);color:var(--good)}
 label.inline{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
 label.inline input{accent-color:var(--tax)}
@@ -346,7 +358,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { moodgtd: true, todos: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
+let OPEN = { moodgtd: true, todos: true, mailreview: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -532,6 +544,8 @@ function render() {
         <button class="primary" type="submit">Add</button>
       </form>`)}
 
+    ${sec("mailreview", `Inbox review${D.mail && D.mail.waiting && (D.mail.waiting.length + D.mail.needsYou.length) ? `<span class="count">${D.mail.waiting.length + D.mail.needsYou.length}</span>` : ""}`, `<span class="meta">contact.sarah.nz</span>`, `<div id="mailreview"></div>`)}
+
     ${giftSeason() ? sec("gifts", `Christmas gifts <span class="meta giftcount">${giftCount()}</span>`, "", `<div id="gifts"></div>`) : ""}
 
     ${sec("today", "Today", "", `<div id="calToday"></div>`)}
@@ -603,7 +617,7 @@ function render() {
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderChatLinks(); renderShop(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderChatLinks(); renderShop(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes(); renderMailReview();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => {
       if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key);
@@ -1601,7 +1615,7 @@ const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
   jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, moodgtd: { name: "Getting things done", days: 30 }, leave: { name: "Annual leave", days: 30 }, gifts: { name: "Christmas gifts", days: 14 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
-  tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
+  mailreview: { name: "Inbox review", days: 7 }, tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
 const isHidden = k => !!(D.settings && D.settings["hidden-" + k]);
@@ -1736,6 +1750,81 @@ function addShopLocal(text) {
 function applySync(res) {
   if (Array.isArray(res)) { D.todos = res; renderTodos(); return; }
   if (res && res.todos) { D.todos = res.todos; D.shop = res.shop || D.shop; render(); }
+}
+
+/* ---------- Inbox review ----------
+   Claude checks contact.sarah.nz a few times a day and adds each new email to the Mail review tab
+   with a proposal. Here you accept it, say what you'd like instead, or ignore it; Claude carries
+   out your decisions on its next check. Lives in MailReview.gs on the server. */
+function loadMail() {
+  call("getMailReview").then(m => { D.mail = m; render(); cacheData(); }).catch(() => {});
+}
+// "2026-12-01 14:05" -> "1/12 2:05pm"
+function mrWhen(s) {
+  const m = String(s || "").match(/^(\d{4})-(\d{2})-(\d{2})(?: (\d{2}):(\d{2}))?/);
+  if (!m) return esc(s);
+  let t = "";
+  if (m[4]) { const h = +m[4]; t = ` ${h % 12 || 12}:${m[5]}${h < 12 ? "am" : "pm"}`; }
+  return `${+m[3]}/${+m[2]}${t}`;
+}
+const mrProposal = x => esc(x.proposal) + (x.label ? `: ${esc(x.label)}` : "");
+const mrOpen = new Set(); // cards with the "Something else" box open
+function renderMailReview() {
+  const box = document.getElementById("mailreview");
+  if (!box) return;
+  const M = D.mail;
+  if (!M || !Array.isArray(M.waiting)) { box.innerHTML = `<div class="meta">Loading…</div>`; return; }
+  const card = (x, needs) => `<div class="mrcard${needs ? " needs" : ""}" data-mr="${esc(x.id)}">
+      <div class="mrtop"><span class="mrfrom">${esc(x.from)}</span><span class="meta">${mrWhen(x.received)}</span></div>
+      <div class="mrsubj">${esc(x.subject) || "<span class=\"meta\">(no subject)</span>"}</div>
+      ${needs
+        ? `<div class="mrprop"><span class="chip manual">Needs you</span><span>${esc(x.note)}</span></div>`
+        : `<div class="mrprop"><span class="chip note">${mrProposal(x)}</span>${x.reason ? `<span class="meta">${esc(x.reason)}</span>` : ""}</div>`}
+      ${mrOpen.has(x.id)
+        ? `<form class="mrelse"><input placeholder="What would you like instead?" aria-label="What would you like instead" autocomplete="off"><button class="primary" type="submit">Send</button><button type="button" data-mr-cancel>Cancel</button></form>`
+        : `<div class="mrbtns">${needs ? "" : `<button class="primary" data-mr-act="Accept">Accept</button>`}<button data-mr-else>Something else</button><button data-mr-act="Ignore">Ignore</button>${x.link ? `<a class="linkbtn" href="${esc(x.link)}" target="_blank" rel="noopener">Open in Gmail</a>` : ""}</div>`}
+    </div>`;
+  const decidedText = x => x.decision === "Something else" ? `“${esc(x.instruction)}”` : x.decision === "Accept" ? mrProposal(x) : "Ignore";
+  const parts = [];
+  if (M.needsYou.length) parts.push(`<div class="mrlist">${M.needsYou.map(x => card(x, true)).join("")}</div>`);
+  parts.push(M.waiting.length ? `<div class="mrlist">${M.waiting.map(x => card(x, false)).join("")}</div>` : `<div class="meta">Nothing waiting for you.</div>`);
+  if (M.decided.length) parts.push(`<div><div class="eyebrow">I'll do these on my next check</div>${M.decided.map(x => `<div class="mrdone"><span>${esc(x.subject || x.from)} <span class="meta">${decidedText(x)}</span></span><button class="linkbtn subtle" data-mr-undo="${esc(x.id)}">Undo</button></div>`).join("")}</div>`);
+  parts.push(`<div class="meta">${M.doneThisWeek ? `${M.doneThisWeek} done in the last 7 days. ` : ""}Checks run at 7:30am, 11:40am, 2:30pm and 5:20pm, or tap Inbox check above to run one now.</div>`);
+  box.innerHTML = parts.join("");
+
+  const find = id => M.waiting.concat(M.needsYou).find(x => x.id === id);
+  box.querySelectorAll(".mrcard").forEach(c => {
+    const id = c.dataset.mr, x = find(id);
+    if (!x) return;
+    c.querySelectorAll("[data-mr-act]").forEach(b => b.onclick = () => mrDecide(x, b.dataset.mrAct, ""));
+    const el = c.querySelector("[data-mr-else]");
+    if (el) el.onclick = () => { mrOpen.add(id); renderMailReview(); const i = box.querySelector(`[data-mr="${CSS.escape(id)}"] input`); if (i) i.focus(); };
+    const cancel = c.querySelector("[data-mr-cancel]");
+    if (cancel) cancel.onclick = () => { mrOpen.delete(id); renderMailReview(); };
+    const f = c.querySelector("form.mrelse");
+    if (f) f.onsubmit = e => {
+      e.preventDefault();
+      const v = f.querySelector("input").value.trim();
+      if (!v) { toast("Say what you'd like instead", true); return; }
+      mrOpen.delete(id); mrDecide(x, "Something else", v);
+    };
+  });
+  box.querySelectorAll("[data-mr-undo]").forEach(b => b.onclick = () => {
+    const x = M.decided.find(y => y.id === b.dataset.mrUndo);
+    if (x) mrDecide(x, "", "");
+  });
+}
+// Moves the email on screen straight away, then saves; puts it back if saving fails.
+function mrDecide(x, decision, instruction) {
+  const M = D.mail, before = JSON.stringify(M);
+  ["waiting", "needsYou", "decided"].forEach(k => { M[k] = M[k].filter(y => y.id !== x.id); });
+  if (decision) M.decided.unshift(Object.assign({}, x, { decision, instruction, status: "Decided" }));
+  else M.waiting.unshift(Object.assign({}, x, { decision: "", instruction: "", status: "Waiting" }));
+  render();
+  track("inbox review", decision || "undo");
+  call("decideMail", x.id, decision, instruction)
+    .then(m => { D.mail = m; render(); cacheData(); toast(decision ? "Saved" : "Back in the list"); })
+    .catch(err => { D.mail = JSON.parse(before); render(); toast("Couldn't save: " + (err && err.message ? err.message : err), true); });
 }
 
 /* ---------- Meals ---------- */
@@ -2116,6 +2205,7 @@ function load(fresh) {
   window.__DATA__ = null;
   (boot ? Promise.resolve(boot) : call("getData", !!fresh)).then(data => {
     D = data; render();
+    loadMail();
     call("syncTasks").then(applySync).catch(() => {});
     call("getCalendar").then(cal => { D.cal = cal; render(); }).catch(() => {});
     call("getWeather").then(w => { D.weather = w; renderWeather(); }).catch(() => {});
@@ -2146,9 +2236,10 @@ function loadApp(fresh) {
   setUpdating(true);
   loadApp.last = Date.now();
   call("getData", !!fresh).then(data => {
-    const keep = { cal: D && D.cal, weather: D && D.weather };
-    D = Object.assign(data, { cal: data.cal || keep.cal, weather: data.weather || keep.weather });
+    const keep = { cal: D && D.cal, weather: D && D.weather, mail: D && D.mail };
+    D = Object.assign(data, { cal: data.cal || keep.cal, weather: data.weather || keep.weather, mail: data.mail || keep.mail });
     render(); setUpdating(false); cacheData();
+    loadMail();
     call("syncTasks").then(res => { applySync(res); cacheData(); }).catch(() => {});
     call("getCalendar").then(cal => { D.cal = cal; render(); cacheData(); }).catch(() => {});
     call("getWeather").then(w => { D.weather = w; renderWeather(); cacheData(); }).catch(() => {});
