@@ -1850,7 +1850,7 @@ function mealsPanel() {
   const ovenList = meals.filter(m => m.oven), other = meals.filter(m => !m.oven);
   return `<section class="ccbar jobstats" aria-label="Meals summary"><div class="eyebrow">Meals</div><div class="jobnums">
       <div><strong class="num">${total}</strong><span class="meta">meals left</span></div>
-      <div><strong class="num">${oven}</strong><span class="meta">oven only, for nights at home</span></div>
+      <div><strong class="num">${oven}</strong><span class="meta">oven</span></div>
       ${mealShort(total) ? `<div><strong class="num">${mealShort(total)}</strong><span class="meta">short</span></div>` : ""}</div>
       ${comingLine ? `<div class="meta" style="margin-top:6px">${comingLine}</div>` : ""}</section>`
     + sec("meallist", "What's in", "", (ovenList.length ? `<div class="eyebrow">Oven only</div><ul class="plain meals">${ovenList.map(row).join("")}</ul>` : "")
