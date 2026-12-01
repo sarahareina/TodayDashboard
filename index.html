@@ -64,8 +64,11 @@ li.headsup{color:var(--muted)}
 .availgrid{grid-template-columns:1fr auto}
 .shoplist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .shoppanel{padding:16px 18px}
-.giftlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:2px 16px;margin-bottom:10px}
-.giftlist li{display:flex;align-items:center;gap:10px;padding:6px 0}
+.giftlist{display:grid;gap:0;margin-bottom:10px}
+.giftlist li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(60,50,30,.07)}
+.giftmain{flex:1;min-width:0}
+.giftnote{font-size:.85rem}
+.giftnoteinput{width:100%;font:inherit;font-size:16px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;margin-top:4px;background:var(--surface);color:var(--fg)}
 .giftcount{font-weight:400;margin-left:6px}
 .applied li{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .appmain{flex:1;min-width:0}
@@ -544,7 +547,7 @@ function render() {
         <button class="primary" type="submit">Add</button>
       </form>`)}
 
-    ${sec("mailreview", `Inbox review${D.mail && D.mail.waiting && (D.mail.waiting.length + D.mail.needsYou.length) ? `<span class="count">${D.mail.waiting.length + D.mail.needsYou.length}</span>` : ""}`, `<span class="meta">contact.sarah.nz</span>`, `<div id="mailreview"></div>`)}
+    ${D.mail && Array.isArray(D.mail.waiting) ? sec("mailreview", `Inbox review${D.mail && D.mail.waiting && (D.mail.waiting.length + D.mail.needsYou.length) ? `<span class="count">${D.mail.waiting.length + D.mail.needsYou.length}</span>` : ""}`, `<span class="meta">contact.sarah.nz</span>`, `<div id="mailreview"></div>`) : ""}
 
     ${giftSeason() ? sec("gifts", `Christmas gifts <span class="meta giftcount">${giftCount()}</span>`, "", `<div id="gifts"></div>`) : ""}
 
@@ -1875,15 +1878,37 @@ function giftSeason() { const md = D.today.slice(5); return md >= "11-01" && md 
 function giftPeople() { return String((D.settings || {})["christmas|list"] || "").split(",").map(s => s.trim()).filter(Boolean); }
 const giftKey = n => "gift|" + giftYear() + "|" + n;
 const giftDone = n => (D.settings || {})[giftKey(n)] === "yes";
+// A quick note per person per year ("gift-note|<year>|<name>"): what you've bought or planned.
+const giftNoteKey = n => "gift-note|" + giftYear() + "|" + n;
+let editingGiftNote = null;
 function giftCount() { const p = giftPeople(); return p.length ? `${p.filter(giftDone).length} of ${p.length}` : ""; }
 function renderGifts() {
   const box = $("gifts"), people = giftPeople();
-  box.innerHTML = `<ul class="plain giftlist">${people.map((n, i) => `<li><input type="checkbox" class="check" id="gift-${i}" data-gift="${esc(n)}" ${giftDone(n) ? "checked" : ""}><label for="gift-${i}" class="${giftDone(n) ? "muted" : ""}" style="${giftDone(n) ? "text-decoration:line-through" : ""}">${esc(n)}</label></li>`).join("")}</ul>
+  const note = n => (D.settings || {})[giftNoteKey(n)] || "";
+  box.innerHTML = `<ul class="plain giftlist">${people.map((n, i) => `<li><input type="checkbox" class="check" id="gift-${i}" data-gift="${esc(n)}" ${giftDone(n) ? "checked" : ""}>
+      <div class="giftmain"><label for="gift-${i}" class="${giftDone(n) ? "muted" : ""}" style="${giftDone(n) ? "text-decoration:line-through" : ""}">${esc(n)}</label>
+      ${editingGiftNote === n ? `<input class="giftnoteinput" id="giftNoteInput" value="${esc(note(n))}" placeholder="What you've got or planned" aria-label="Gift note for ${esc(n)}">`
+        : note(n) ? `<div class="meta giftnote">${esc(note(n))}</div>` : ""}</div>
+      <button class="iconbtn" data-giftnote="${esc(n)}" aria-label="Note for ${esc(n)}" title="Note"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-width="1.8"/></svg></button></li>`).join("")}</ul>
     <form class="addrow" id="giftAdd"><input id="giftName" placeholder="Add a person" aria-label="Add a person" autocomplete="off"><button class="primary" type="submit">Add</button></form>`;
   box.querySelectorAll("[data-gift]").forEach(c => c.onchange = () => {
     const n = c.dataset.gift, k = giftKey(n), v = c.checked ? "yes" : "";
     D.settings = D.settings || {}; D.settings[k] = v; cacheData(); render();
     save("setSetting", [k, v], () => { D.settings[k] = v ? "" : "yes"; });
+  });
+  box.querySelectorAll("[data-giftnote]").forEach(b => b.onclick = () => {
+    editingGiftNote = b.dataset.giftnote; renderGifts();
+    const inp = $("giftNoteInput"); inp.focus();
+    let done = false;
+    const commit = () => {
+      if (done) return; done = true;
+      const n = editingGiftNote, k = giftNoteKey(n), v = inp.value.trim(), old = (D.settings || {})[k] || "";
+      editingGiftNote = null;
+      if (v !== old) { D.settings[k] = v; cacheData(); save("setSetting", [k, v], () => { D.settings[k] = old; renderGifts(); }); }
+      renderGifts();
+    };
+    inp.onkeydown = e => { if (e.key === "Enter") commit(); if (e.key === "Escape") { done = true; editingGiftNote = null; renderGifts(); } };
+    inp.onblur = commit;
   });
   $("giftAdd").onsubmit = e => {
     e.preventDefault();
