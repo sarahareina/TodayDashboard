@@ -54,6 +54,7 @@ li.headsup{color:var(--muted)}
 .didrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 @media (min-width:760px){.didrow{grid-template-columns:12rem 12rem 1fr;align-items:center}}
 #moodrow .moodrow{border:0;background:none;padding:0;margin:0}
+.good-text{color:var(--good);font-weight:600}
 .availbox{margin-top:14px;padding-top:12px;border-top:1px solid rgba(60,50,30,.07);display:grid;gap:8px}
 .availgrid{grid-template-columns:1fr auto}
 .giftlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:2px 16px;margin-bottom:10px}
@@ -536,7 +537,7 @@ function render() {
 
     <div class="tabpanel" data-panel="finances" ${TAB === "finances" ? "" : "hidden"}>
       <div class="finhead">${paydayText()}</div>
-      ${ccBar() ? sec("ccpayoff", "Credit card payoff", "", ccBar() + availableBlock(needed)) : ""}
+      ${ccBar() ? sec("ccpayoff", `Credit card payoff${checkinDue() ? `<span class="notify" title="End of the pay cycle: have a look">!</span>` : ""}`, "", ccBar() + availableBlock(needed)) : ""}
       ${leaveSet() ? sec("leave", "Annual leave", "", `<div id="leave"></div>`) : ""}
       ${sec("renewals", `Renewals${renewalsDue() ? `<span class="notify" title="Renewals coming up">${renewalsDue()}</span>` : ""}`, "", `<div id="renewals"></div>`)}
     <div class="grid">
@@ -564,7 +565,6 @@ function render() {
     <div class="reimb" id="reimbPanel"></div>
     <div class="reimb" id="setaside"></div>
     <div class="reimb" id="categories"></div>`)}
-        ${sec("checkin", `Cycle check-in${checkinDue() ? `<span class="notify" title="Time for your end-of-cycle check-in">!</span>` : ""}`, "", `<div id="checkin"></div>`)}
         ${sec("rent", `Rent and expenses${rentDue ? `<span class="notify" title="${rentDue} rent week${rentDue === 1 ? "" : "s"} to check">${rentDue}</span>` : ""}`, "", `
           <div class="meta num">${money(s.rent)} rent + ${money(s.expenses)} expenses each week</div>
           <div class="weeks" id="weeks"></div>
@@ -590,9 +590,18 @@ function render() {
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderChatLinks(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderCheckin(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderChatLinks(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
-    d.addEventListener("toggle", () => { if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key); OPEN[d.dataset.key] = d.open; saveOpen(); });
+    d.addEventListener("toggle", () => {
+      if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key);
+      OPEN[d.dataset.key] = d.open; saveOpen();
+      // Opening Credit card payoff at the end of the cycle counts as the check-in.
+      if (d.open && d.dataset.key === "ccpayoff" && checkinDue()) {
+        const k = checkinKey(); D.rentPaid = [...(D.rentPaid || []), k];
+        save("setRentPaid", [k, true], () => { D.rentPaid = D.rentPaid.filter(x => x !== k); });
+        const b = d.querySelector("summary .notify"); if (b) b.remove();
+      }
+    });
   });
 
   document.querySelectorAll("[data-unhide]").forEach(b => b.onclick = () => setSettingLocal("hidden-" + b.dataset.unhide, ""));
@@ -1080,7 +1089,11 @@ function available(needed) {
   const owing = cc && cc.balance != null && cc.limit ? Math.max(0, cc.limit - cc.balance) : 0;
   const ccBills = due("Credit card");
   const total = Math.round((inc.balance - incBills - owing - ccBills) * 100) / 100;
-  return { income: inc.balance, incBills, owing, ccBills, total };
+  // Ahead or behind plan: what Income, DDs and Rent will have left after this cycle's bills, against the planned left over.
+  const accts = [["Income", "Income"], ["Direct debits", "Direct debits"], ["Rent", "rent"]].filter(([k]) => bal[k] && bal[k].balance != null);
+  const actual = accts.reduce((s, [k, g]) => s + bal[k].balance - due(g), 0);
+  const vsPlan = accts.length && D.summary && D.summary.leftOver != null ? Math.round((actual - Number(D.summary.leftOver)) * 100) / 100 : null;
+  return { income: inc.balance, incBills, owing, ccBills, total, vsPlan };
 }
 function availableBlock(needed) {
   const a = available(needed);
@@ -1093,6 +1106,7 @@ function availableBlock(needed) {
       <span class="meta">Credit card owing</span><span class="num">-${money(a.owing)}</span>
       ${a.ccBills ? `<span class="meta">Card bills still to come</span><span class="num">-${money(a.ccBills)}</span>` : ""}
     </div>
+    ${a.vsPlan != null ? `<div class="${a.vsPlan < 0 ? "short" : "good-text"}">${money(Math.abs(a.vsPlan))} ${a.vsPlan < 0 ? "behind" : "ahead of"} plan this cycle</div>` : ""}
     <div class="meta">Based on the balances you last entered and bills not yet ticked this cycle.</div>
   </div>`;
 }
@@ -1538,7 +1552,7 @@ function renderCategories() {
 const SECTION_INFO = {
   todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
-  checkin: { name: "Cycle check-in", days: 35 }, jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, leave: { name: "Annual leave", days: 30 }, gifts: { name: "Christmas gifts", days: 14 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
+  jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, leave: { name: "Annual leave", days: 30 }, gifts: { name: "Christmas gifts", days: 14 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
   birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
 };
