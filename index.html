@@ -60,6 +60,8 @@ li.headsup{color:var(--muted)}
 .good-text{color:var(--good);font-weight:600}
 .availbox{margin-top:14px;padding-top:12px;border-top:1px solid rgba(60,50,30,.07);display:grid;gap:8px}
 .availgrid{grid-template-columns:1fr auto}
+.shoplist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
+.shoppanel{padding:16px 18px}
 .giftlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:2px 16px;margin-bottom:10px}
 .giftlist li{display:flex;align-items:center;gap:10px;padding:6px 0}
 .giftcount{font-weight:400;margin-left:6px}
@@ -282,7 +284,7 @@ ul.plain li{display:flex;gap:10px;align-items:center}
 .tabs{scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tshort{display:none}
-@media (max-width:600px){.tlong{display:none}.tshort{display:inline}.tabs{gap:0;justify-content:space-between}.tab{padding:10px 5px;font-size:.9rem}.tab .count:not(.notify){display:none}.tab .count,.tab .notify{margin-left:4px}}
+@media (max-width:600px){.tabs{flex-wrap:wrap;gap:0;overflow:visible}.tab{padding:8px 6px;font-size:.88rem}.tab .count,.tab .notify{margin-left:3px}.tab .count,.tab .notify{margin-left:4px}}
 .tab.active{color:var(--fg);border-bottom-color:var(--accent)}
 .tabpanel{display:grid;gap:20px}
 .finhead{display:flex;gap:8px;align-items:center}
@@ -511,7 +513,7 @@ function render() {
     <div id="chatlinks"></div>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
-      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["meals", "Meals", mealsLow() ? `<span class="count notify" title="Meals running low">${mealsLow()}</span>` : ""], ["mood", "Mood", ""]]
+      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["shop", "Food shop", shopLeft() ? `<span class="count">${shopLeft()}</span>` : ""], ["meals", "Meals", mealsLow() ? `<span class="count notify" title="Meals running low">${mealsLow()}</span>` : ""], ["mood", "Mood", ""]]
         .map(([k, label, badge]) => `<button role="tab" class="tab${TAB === k ? " active" : ""}" data-tab="${k}" aria-selected="${TAB === k}">${label}${badge}</button>`).join("")}
     </nav>
 
@@ -592,12 +594,14 @@ function render() {
     ${(D.appList || []).length ? sec("applied", `Applied<span class="count">${D.appList.length}</span>`, "", appliedList()) : ""}
     </div>
 
+    <div class="tabpanel" data-panel="shop" ${TAB === "shop" ? "" : "hidden"}><div class="panel shoppanel" id="shop"></div></div>
+
     <div class="tabpanel" data-panel="meals" ${TAB === "meals" ? "" : "hidden"}>${mealsPanel()}</div>
 
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderChatLinks(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
+  renderClock(); renderWeather(); renderChatLinks(); renderShop(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => {
       if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key);
@@ -634,6 +638,7 @@ function render() {
     const v = $("newTodo").value.trim();
     if (!v) return;
     $("newTodo").value = "";
+    if (SHOP_RE.test(v)) { addShopLocal(v); toast("Added to Food shop"); return; }
     call("addTodo", v, $("newTodoLabel").value).then(todos => { D.todos = todos; renderTodos(); toast("Added"); })
       .catch(err => toast("Couldn't add: " + err.message, true));
   };
@@ -1670,6 +1675,47 @@ function renderInboxes() {
   });
 }
 
+/* ---------- Food shop ----------
+   Add here, or create a Google Task (or to-do) starting "Food shop", e.g. "Food shop milk": it moves here. */
+const SHOP_RE = /^\s*food\s*shop\b\s*[:\-–,]?\s*(.+)$/i;
+const shopLeft = () => (D.shop || []).filter(s => !s.done).length;
+function renderShop() {
+  const box = $("shop");
+  const list = D.shop || [], todo = list.filter(s => !s.done), got = list.filter(s => s.done);
+  const row = s => `<li><input type="checkbox" class="check" id="shop-${esc(s.id)}" data-shop="${esc(s.id)}" ${s.done ? "checked" : ""}><label for="shop-${esc(s.id)}" class="${s.done ? "muted" : ""}" style="${s.done ? "text-decoration:line-through" : ""}">${esc(s.item)}</label></li>`;
+  box.innerHTML = `<form class="addrow" id="shopAdd"><input id="shopItem" placeholder="Add an item" aria-label="Add a shopping item" autocomplete="off"><button class="primary" type="submit">Add</button></form>
+    ${todo.length ? `<ul class="plain shoplist">${todo.map(row).join("")}</ul>` : `<div class="meta" style="margin:10px 0">Nothing on the list.</div>`}
+    ${got.length ? `<div class="eyebrow" style="margin-top:12px">In the trolley</div><ul class="plain shoplist">${got.map(row).join("")}</ul><button class="linkbtn subtle" id="shopClear">Clear ticked</button>` : ""}
+    <div class="meta" style="margin-top:12px">Tip: a Google Task starting "Food shop", like "Food shop milk", lands here.</div>`;
+  $("shopAdd").onsubmit = e => {
+    e.preventDefault();
+    const v = $("shopItem").value.trim();
+    if (!v) return;
+    addShopLocal(v);
+  };
+  box.querySelectorAll("[data-shop]").forEach(c => c.onchange = () => {
+    const s = list.find(x => x.id === c.dataset.shop); if (!s) return;
+    s.done = c.checked; cacheData(); render();
+    save("setShopDone", [s.id, s.done], () => { s.done = !s.done; });
+  });
+  if ($("shopClear")) $("shopClear").onclick = () => {
+    const keep = D.shop; D.shop = D.shop.filter(s => !s.done); cacheData(); render();
+    call("clearShopDone").then(s => { if (Array.isArray(s)) D.shop = s; render(); cacheData(); }).catch(err => { D.shop = keep; render(); toast("Couldn't clear: " + (err.message || err), true); });
+  };
+}
+function addShopLocal(text) {
+  const m = text.match(SHOP_RE), item = m ? m[1].trim() : text;
+  const temp = { id: "tmp-" + Date.now(), item, done: false };
+  D.shop = [...(D.shop || []), temp]; render();
+  call("addShopItem", item).then(s => { if (Array.isArray(s)) D.shop = s; render(); cacheData(); })
+    .catch(err => { D.shop = D.shop.filter(x => x !== temp); render(); toast("Couldn't add: " + (err.message || err), true); });
+}
+// syncTasks returns { todos, shop } (or just the to-dos from older code).
+function applySync(res) {
+  if (Array.isArray(res)) { D.todos = res; renderTodos(); return; }
+  if (res && res.todos) { D.todos = res.todos; D.shop = res.shop || D.shop; render(); }
+}
+
 /* ---------- Meals ---------- */
 // Meals show from their arrival date. Ones still on the way show as a single line.
 const mealsIn = () => (D.meals || []).filter(m => m.left > 0 && (!m.arrives || m.arrives <= D.today));
@@ -2025,7 +2071,7 @@ function load(fresh) {
   window.__DATA__ = null;
   (boot ? Promise.resolve(boot) : call("getData", !!fresh)).then(data => {
     D = data; render();
-    call("syncTasks").then(todos => { D.todos = todos; renderTodos(); }).catch(() => {});
+    call("syncTasks").then(applySync).catch(() => {});
     call("getCalendar").then(cal => { D.cal = cal; render(); }).catch(() => {});
     call("getWeather").then(w => { D.weather = w; renderWeather(); }).catch(() => {});
   }).catch(err => {
@@ -2058,7 +2104,7 @@ function loadApp(fresh) {
     const keep = { cal: D && D.cal, weather: D && D.weather };
     D = Object.assign(data, { cal: data.cal || keep.cal, weather: data.weather || keep.weather });
     render(); setUpdating(false); cacheData();
-    call("syncTasks").then(todos => { D.todos = todos; renderTodos(); cacheData(); }).catch(() => {});
+    call("syncTasks").then(res => { applySync(res); cacheData(); }).catch(() => {});
     call("getCalendar").then(cal => { D.cal = cal; render(); cacheData(); }).catch(() => {});
     call("getWeather").then(w => { D.weather = w; renderWeather(); cacheData(); }).catch(() => {});
   }).catch(err => {
