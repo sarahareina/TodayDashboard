@@ -531,7 +531,7 @@ function render() {
     <div id="chatlinks"></div>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
-      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["shop", "Food shop", shopLeft() ? `<span class="count">${shopLeft()}</span>` : ""], ["meals", "Meals", mealsLow() ? `<span class="count notify" title="Meals running low">${mealsLow()}</span>` : ""], ["mood", "Mood", ""]]
+      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["shop", "Food shop", shopLeft() ? `<span class="count">${shopLeft()}</span>` : ""], ["meals", "Meals", mealsShortTab() ? `<span class="count notify" title="Meals short until the next delivery">${mealsShortTab()}</span>` : ""], ["mood", "Mood", ""]]
         .map(([k, label, badge]) => `<button role="tab" class="tab${TAB === k ? " active" : ""}" data-tab="${k}" aria-selected="${TAB === k}">${label}${badge}</button>`).join("")}
     </nav>
 
@@ -1835,6 +1835,8 @@ function mrDecide(x, decision, instruction) {
 // Meals show from their arrival date. Ones still on the way show as a single line.
 const mealsIn = () => (D.meals || []).filter(m => m.left > 0 && (!m.arrives || m.arrives <= D.today));
 // Badge only when fewer than 5 meals are left in total.
+// Tab badge: how many meals short until the next delivery.
+const mealsShortTab = () => mealShort(mealsIn().reduce((a, m) => a + m.left, 0));
 const mealsLow = () => { const n = mealsIn().reduce((a, m) => a + m.left, 0); return n > 0 && n < 5 ? n : 0; };
 const ovenLeft = () => mealsIn().filter(m => m.oven).reduce((a, m) => a + m.left, 0);
 function mealsPanel() {
