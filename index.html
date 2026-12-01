@@ -54,6 +54,9 @@ li.headsup{color:var(--muted)}
 .didrow{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 @media (min-width:760px){.didrow{grid-template-columns:12rem 12rem 1fr;align-items:center}}
 #moodrow .moodrow{border:0;background:none;padding:0;margin:0}
+@media (max-width:600px){.bdrow{flex-wrap:wrap}.bdrow .jobside{flex-basis:100%;justify-content:flex-start;flex-wrap:wrap;gap:6px 12px}}
+.remsel{font:inherit;font-size:.78rem;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg);padding:3px 4px}
+.remsel.quiet{color:var(--muted)}
 .good-text{color:var(--good);font-weight:600}
 .availbox{margin-top:14px;padding-top:12px;border-top:1px solid rgba(60,50,30,.07);display:grid;gap:8px}
 .availgrid{grid-template-columns:1fr auto}
@@ -279,7 +282,7 @@ ul.plain li{display:flex;gap:10px;align-items:center}
 .tabs{scrollbar-width:none}
 .tabs::-webkit-scrollbar{display:none}
 .tshort{display:none}
-@media (max-width:600px){.tlong{display:none}.tshort{display:inline}.tabs{gap:0}.tab{padding:10px 8px;font-size:.92rem}.tab .count,.tab .notify{margin-left:4px}}
+@media (max-width:600px){.tlong{display:none}.tshort{display:inline}.tabs{gap:0;justify-content:space-between}.tab{padding:10px 5px;font-size:.9rem}.tab .count:not(.notify){display:none}.tab .count,.tab .notify{margin-left:4px}}
 .tab.active{color:var(--fg);border-bottom-color:var(--accent)}
 .tabpanel{display:grid;gap:20px}
 .finhead{display:flex;gap:8px;align-items:center}
@@ -508,7 +511,7 @@ function render() {
     <div id="chatlinks"></div>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
-      ${[["daily", "Daily", ""], ["finances", "Finances", finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["meals", "Meals", mealsLow() ? `<span class="count notify" title="Meals running low">${mealsLow()}</span>` : ""], ["mood", "Mood", ""]]
+      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["meals", "Meals", mealsLow() ? `<span class="count notify" title="Meals running low">${mealsLow()}</span>` : ""], ["mood", "Mood", ""]]
         .map(([k, label, badge]) => `<button role="tab" class="tab${TAB === k ? " active" : ""}" data-tab="${k}" aria-selected="${TAB === k}">${label}${badge}</button>`).join("")}
     </nav>
 
@@ -528,11 +531,15 @@ function render() {
     ${giftSeason() ? sec("gifts", `Christmas gifts <span class="meta giftcount">${giftCount()}</span>`, "", `<div id="gifts"></div>`) : ""}
 
     ${sec("today", "Today", "", `<div id="calToday"></div>`)}
+    ${sec("review", "Last 7 days", `<span class="meta">Rolling</span>`, `<div id="review"></div>`)}
+    ${sec("inboxes", "Inboxes", `<span class="meta">Inbox zero this cycle</span>`, `<ul class="plain" id="inboxes"></ul>`)}
+    </div>
+
+    <div class="tabpanel" data-panel="calendar" ${TAB === "calendar" ? "" : "hidden"}>
+    ${sec("today", "Today", "", `<div id="calToday2"></div>`)}
     ${sec("upcoming", "Coming up", "", `<div class="meta">Next 7 days</div><div id="calUpcoming"></div>`)}
     ${sec("dance", "Upcoming dance events", "", `<div class="meta">Next 30 days</div><div id="calDance"></div>`)}
     ${sec("birthdays", `Birthdays and anniversaries${birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""}`, "", `<div id="birthdays"></div>`)}
-    ${sec("review", "Last 7 days", `<span class="meta">Rolling</span>`, `<div id="review"></div>`)}
-    ${sec("inboxes", "Inboxes", `<span class="meta">Inbox zero this cycle</span>`, `<ul class="plain" id="inboxes"></ul>`)}
     </div>
 
     <div class="tabpanel" data-panel="finances" ${TAB === "finances" ? "" : "hidden"}>
@@ -1153,7 +1160,7 @@ function headsUpLine(e) {
 const goingKey = e => "going|" + e.date + "|" + e.title;
 const isGoing = e => !!(D.settings && D.settings[goingKey(e)] === "yes");
 function goingDance(from, to) {
-  return ((D.cal && D.cal.dance) || []).filter(e => isGoing(e) && e.date >= from && e.date <= to).map(e => ({ ...e, labels: [] }));
+  return ((D.cal && D.cal.dance) || []).filter(e => isGoing(e) && e.date >= from && e.date <= to).map(e => ({ ...e, labels: [], dance: true }));
 }
 function plusDays(iso, n) {
   const d = parseIso(iso); d.setDate(d.getDate() + n);
@@ -1164,9 +1171,9 @@ function eventLine(e, i) {
   if (e.headsUp) return headsUpLine(e);
   if (e.danceIdx !== undefined) {
     const on = isGoing(e);
-    return `<li><span class="calt num">${e.allDay ? "All day" : fmtTime(e.start)}</span><span class="calbody">${esc(e.title)}${e.location ? ` <span class="meta">${esc(e.location)}</span>` : ""}</span>${(e.labels || []).map(l => `<span class="chip note">${esc(l)}</span>`).join("")}<button class="gobtn${on ? " on" : ""}" data-go="${e.danceIdx}" aria-pressed="${on}">${on ? "Going" : "Going?"}</button></li>`;
+    return `<li><span class="calt num">${e.allDay ? "" : fmtTime(e.start)}</span><span class="calbody">${esc(e.title)}${e.location ? ` <span class="meta">${esc(e.location)}</span>` : ""}</span>${(e.labels || []).map(l => `<span class="chip note">${esc(l)}</span>`).join("")}<button class="gobtn${on ? " on" : ""}" data-go="${e.danceIdx}" aria-pressed="${on}">${on ? "Going" : "Going?"}</button></li>`;
   }
-  return `<li><span class="calt num">${e.allDay ? "All day" : fmtTime(e.start)}</span><span class="calbody">${esc(e.title)}${e.location ? ` <span class="meta">${esc(e.location)}</span>` : ""}</span>${(e.labels || []).map(l => `<span class="chip note">${esc(l)}</span>`).join("")}</li>`;
+  return `<li><span class="calt num">${e.allDay ? (e.dance ? "" : "All day") : fmtTime(e.start)}</span><span class="calbody">${esc(e.title)}${e.location ? ` <span class="meta">${esc(e.location)}</span>` : ""}</span>${(e.labels || []).map(l => `<span class="chip note">${esc(l)}</span>`).join("")}</li>`;
 }
 function eventsByDay(list) {
   const groups = [];
@@ -1175,11 +1182,12 @@ function eventsByDay(list) {
 }
 function renderCalendar() {
   if (!$("calToday")) return;
-  if (!D.cal) { ["calToday", "calUpcoming", "calDance"].forEach(id => { $(id).innerHTML = `<div class="meta">Loading…</div>`; }); return; }
+  if (!D.cal) { ["calToday", "calToday2", "calUpcoming", "calDance"].forEach(id => { $(id).innerHTML = `<div class="meta">Loading…</div>`; }); return; }
   const hu = D.cal.headsUp || [];
   const todayList = [...D.cal.today, ...goingDance(D.today, D.today)].sort(byTime);
   const upList = [...D.cal.upcoming, ...goingDance(plusDays(D.today, 1), plusDays(D.today, 7))].sort(byTime);
   $("calToday").innerHTML = todayList.length ? `<ul class="plain cal">${todayList.map(eventLine).join("")}</ul>` : `<div class="meta">Nothing scheduled for today.</div>`;
+  $("calToday2").innerHTML = $("calToday").innerHTML;
   // Heads-ups (titles starting with ~) live here, quietly: what's on now first, then later ones on their day.
   $("calUpcoming").innerHTML = (hu.length ? `<div class="calday"><div class="eyebrow">On now</div><ul class="plain cal">${hu.map(headsUpLine).join("")}</ul></div>` : "")
     + (upList.length ? eventsByDay(upList) : "");
@@ -1320,7 +1328,11 @@ function nextBirthday(iso) {
   if (n < t) n = new Date(t.getFullYear() + 1, b.getMonth(), b.getDate());
   return n;
 }
-const birthdaysSoon = () => (D.birthdays || []).filter(b => b.date && (nextBirthday(b.date) - parseIso(D.today)) / 864e5 <= 30).length;
+// Per-person reminder: normal (flagged 30 days out), "day" (only the day before and on the day) or "off".
+// Saved in Settings as "bdremind|<id>".
+const bdRemind = b => (D.settings || {})["bdremind|" + b.id] || "";
+const bdWindow = b => ({ off: -1, day: 1 })[bdRemind(b)] ?? 30;
+const birthdaysSoon = () => (D.birthdays || []).filter(b => b.date && (nextBirthday(b.date) - parseIso(D.today)) / 864e5 <= bdWindow(b)).length;
 function whenText(days) {
   if (days < 0) return `<span class="short">${-days} day${days === -1 ? "" : "s"} overdue</span>`;
   if (days === 0) return "today";
@@ -1377,20 +1389,29 @@ function renderRenewals() {
   $("addRenewalForm").onsubmit = e => { e.preventDefault(); serverApply("addRenewal", [readRenewal("nr")], e.target.querySelector("button.primary")); };
 }
 
+function bindBdRemind() {
+  document.querySelectorAll("[data-bdrem]").forEach(s => s.onchange = () => {
+    const k = "bdremind|" + s.dataset.bdrem, old = (D.settings || {})[k] || "";
+    D.settings = D.settings || {}; D.settings[k] = s.value; cacheData(); render();
+    save("setSetting", [k, s.value], () => { D.settings[k] = old; });
+  });
+}
 function renderBirthdays() {
   const box = $("birthdays");
   if (!box) return;
+  setTimeout(bindBdRemind, 0);
   const t = parseIso(D.today);
   const list = [...(D.birthdays || [])].filter(b => b.date).sort((a, b) => nextBirthday(a.date) - nextBirthday(b.date));
   box.innerHTML = list.map(b => {
     const n = nextBirthday(b.date), days = Math.round((n - t) / 864e5), born = parseIso(b.date).getFullYear();
     const age = born > 1900 ? n.getFullYear() - born : null;
-    return `<div class="job${days <= 7 ? " soon" : ""}">
+    const rem = bdRemind(b);
+    return `<div class="job bdrow${days <= Math.min(7, bdWindow(b)) ? " soon" : ""}">
       <div class="jobmain"><strong>${esc(b.name)}</strong>${b.type === "Anniversary" ? ` <span class="chip amber">Anniversary</span>` : ""}${age ? ` <span class="meta">${b.type === "Anniversary" ? `${age} year${age === 1 ? "" : "s"}` : `turns ${age}`}</span>` : ""}
         <div class="meta"><span class="num">${n.toLocaleDateString("en-NZ", { day: "numeric", month: "short" })}</span> · ${whenText(days)}${b.notes ? ` · ${esc(b.notes)}` : ""}</div>
         ${editingGift === b.id ? `<input class="giftinput" id="giftInput" value="${esc(b.gift || "")}" placeholder="Gift ideas" aria-label="Gift ideas for ${esc(b.name)}">`
           : b.gift && days <= 14 ? `<div class="gift">Gift ideas: ${esc(b.gift)}</div>` : ""}</div>
-      <div class="jobside"><button class="linkbtn subtle" data-gift="${esc(b.id)}">${b.gift ? "Gift ideas" : "Add gift idea"}</button><button class="linkbtn danger" data-bremove="${esc(b.id)}">Remove</button></div>
+      <div class="jobside"><select class="remsel${rem ? " quiet" : ""}" data-bdrem="${esc(b.id)}" aria-label="Reminder for ${esc(b.name)}"><option value="" ${rem ? "" : "selected"}>Remind early</option><option value="day" ${rem === "day" ? "selected" : ""}>Day before only</option><option value="off" ${rem === "off" ? "selected" : ""}>No reminder</option></select><button class="linkbtn subtle" data-gift="${esc(b.id)}">${b.gift ? "Gift ideas" : "Add gift idea"}</button><button class="linkbtn danger" data-bremove="${esc(b.id)}">Remove</button></div>
     </div>`;
   }).join("")
     + `<details class="addbill"><summary>Add a birthday or anniversary</summary><form class="billform" id="addBirthdayForm">
@@ -1483,7 +1504,7 @@ function renderOnThisDay() {
     if (x.date && x.date.getTime() === today.getTime() && !set.has(b.name + "|" + x.key)) items.push(`<span class="otd"><span class="chip ${ACCOUNT_CLASS[b.paidFrom] || "note"}">Bill</span>${esc(b.name)} ${money(b.amount)}</span>`);
   }));
   if (today.getDay() === 4) items.push(`<span class="otd"><span class="chip good">Rent</span>${money(Number(D.summary.rent) + Number(D.summary.expenses))}</span>`);
-  (D.birthdays || []).forEach(b => { if (b.date && nextBirthday(b.date).getTime() === today.getTime()) items.push(`<span class="otd"><span class="chip amber">${b.type === "Anniversary" ? "Anniversary" : "Birthday"}</span>${esc(b.name)}</span>`); });
+  (D.birthdays || []).forEach(b => { if (b.date && nextBirthday(b.date).getTime() === today.getTime()) if (bdRemind(b) !== "off") items.push(`<span class="otd"><span class="chip amber">${b.type === "Anniversary" ? "Anniversary" : "Birthday"}</span>${esc(b.name)}</span>`); });
   (D.renewals || []).forEach(r => { if (r.due === D.today) items.push(`<span class="otd"><span class="chip optional">Renewal</span>${esc(r.name)}</span>`); });
   [...((D.cal && D.cal.today) || []), ...goingDance(D.today, D.today)].sort(byTime).forEach(e => items.push(`<span class="otd"><span class="chip note">${e.allDay ? "All day" : fmtTime(e.start)}</span>${esc(e.title)}</span>`));
   box.innerHTML = items.length ? `<section class="otdstrip" aria-label="On this day"><span class="eyebrow">Today</span>${items.join("")}</section>` : "";
