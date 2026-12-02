@@ -1861,13 +1861,15 @@ function mealsPanel() {
 // Until the next delivery (every Sunday evening): lunch and dinner each day, up to and including Sunday dinner.
 // A lunch still counts until midday and a dinner until 6pm. Meals arriving before the delivery day count as in.
 const DELIVERY_DOW = 0; // Sunday
+function todayTag(re) { return (D.dayLog || []).some(x => x.date === D.today && re.test(x.item)); }
 function mealsNeeded() {
   const now = new Date(), hhmm = +now.toLocaleTimeString("en-GB", { timeZone: "Pacific/Auckland", hour: "2-digit", minute: "2-digit", hour12: false }).replace(":", "");
   let d = parseIso(D.today), days = (DELIVERY_DOW - d.getDay() + 7) % 7;
   if (days === 0 && hhmm >= 1800) days = 7;
   let n = 0;
   for (let i = 0; i <= days; i++) {
-    const lunchLeft = i > 0 || hhmm < 1200, dinnerLeft = i > 0 || hhmm < 1800;
+    // Today's Lunch / Lunch $ or Dinner / Dinner $ tags mean that meal is already sorted (made at home or eaten out).
+    const lunchLeft = i > 0 || (hhmm < 1200 && !todayTag(/^lunch/i)), dinnerLeft = i > 0 || (hhmm < 1800 && !todayTag(/^dinner/i));
     n += (lunchLeft ? 1 : 0) + (dinnerLeft ? 1 : 0);
   }
   return { n, deliveryDate: plusDays(D.today, days) };
@@ -2099,7 +2101,8 @@ function renderDayCheck() {
     const it = b.dataset.day, on = !didOn(date, it);
     D.dayLog = D.dayLog || [];
     if (on) D.dayLog.push({ date, item: it }); else D.dayLog = D.dayLog.filter(x => !(x.date === date && x.item === it));
-    renderMoodRow(); cacheData();
+    if (/^(lunch|dinner)/i.test(it)) render(); else renderMoodRow();
+    cacheData();
     save("setDayItem", [date, it, on], () => {
       if (on) D.dayLog = D.dayLog.filter(x => !(x.date === date && x.item === it)); else D.dayLog.push({ date, item: it });
     });
