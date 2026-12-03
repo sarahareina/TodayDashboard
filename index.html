@@ -201,6 +201,13 @@ ul.plain li{display:flex;gap:10px;align-items:center}
 .needed{display:grid;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .needed li{gap:10px}
 .needamt{margin-left:auto;font-family:var(--display);font-weight:600}
+.flatbtn{border:0;cursor:pointer;font-family:var(--body)}
+.flatlist li{justify-content:space-between}
+.flatlist .fi{flex:1;min-width:0}
+.flatlist .fa{display:flex;gap:6px;align-items:center}
+details.inv{border-top:1px solid var(--line);padding:8px 0}
+details.inv summary{cursor:pointer;display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:space-between}
+details.inv ul{margin-top:8px}
 .reimb{display:grid;gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
 .reimb-line{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:baseline}
 .reimb-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
@@ -519,7 +526,7 @@ function render() {
     if (friday <= today && !rentPaidSet.has(isoOf(d))) rentDue++;
   }
 
-  const finAlerts = (rentDue ? 1 : 0) + (balancesStale() ? 1 : 0) + (checkinDue() ? 1 : 0) + (renewalsDue() ? 1 : 0);
+  const finAlerts = (rentDue ? 1 : 0) + (balancesStale() ? 1 : 0) + (checkinDue() ? 1 : 0) + (renewalsDue() ? 1 : 0) + (flatUnchecked().length ? 1 : 0);
   $("app").innerHTML = `
     <header>
       <div>
@@ -569,6 +576,7 @@ function render() {
       ${ccBar() ? sec("ccpayoff", `Credit card payoff${checkinDue() ? `<span class="notify" title="End of the pay cycle: have a look">!</span>` : ""}`, "", ccBar() + availableBlock(needed)) : ""}
       ${leaveSet() ? sec("leave", "Annual leave", "", `<div id="leave"></div>`) : ""}
       ${sec("renewals", `Renewals${renewalsDue() ? `<span class="notify" title="Renewals coming up">${renewalsDue()}</span>` : ""}`, "", `<div id="renewals"></div>`)}
+      ${sec("flat", `Flat account${flatUnchecked().length ? `<span class="notify" title="Items to check">${flatUnchecked().length}</span>` : ""}`, "", `<div id="reimbPanel"></div>`)}
     <div class="grid">
       ${sec("bills", "Bills and subscriptions", `<span class="chip num ${tally.total && paidCount >= tally.total ? "good" : "amber"}">${tally.total && paidCount >= tally.total ? "All done" : `${paidCount} of ${tally.total} checked`}</span>`, `
         <div id="bills"></div>
@@ -591,7 +599,6 @@ function render() {
       <div class="eyebrow">Accounts</div>
       <div id="accounts"></div>
     </div>
-    <div class="reimb" id="reimbPanel"></div>
     <div class="reimb" id="setaside"></div>
     <div class="reimb" id="categories"></div>`)}
         ${sec("rent", `Rent and expenses${rentDue ? `<span class="notify" title="${rentDue} rent week${rentDue === 1 ? "" : "s"} to check">${rentDue}</span>` : ""}`, "", `
@@ -982,25 +989,58 @@ function renderWeeks(start, end) {
 }
 
 let reimbEditing = false;
+const INV_OPEN = new Set();
+const flatLast = () => (D.reimb && D.reimb[0] && D.reimb[0].last) || "";
+const flatUnchecked = () => (D.invoices || []).filter(i => !i.flat);
+const flatToClaim = () => (D.invoices || []).filter(i => i.flat === "Yes" && i.date > flatLast());
+// Flat account: what's still to claim since the last reimbursement, items to check, and each invoice split into flat and not flat.
 function renderReimb() {
   const r = D.reimb[0];
   const p = $("reimbPanel");
+  if (!p) return;
   if (!r) { p.innerHTML = ""; return; }
   let last = "never";
   if (r.last) {
     const d = parseIso(r.last), days = Math.round((parseIso(D.today) - d) / 864e5);
     last = `${d.toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" })} <span class="meta">(${days === 0 ? "today" : days + " day" + (days === 1 ? "" : "s") + " ago"})</span>`;
   }
+  const inv = D.invoices || [], claim = flatToClaim(), check = flatUnchecked();
+  const sum = list => list.reduce((a, i) => a + i.amount, 0);
+  const fmtD = iso => parseIso(iso).toLocaleDateString("en-NZ", { day: "numeric", month: "short" });
+  const state = i => i.flat === "Yes" ? `<span class="chip good">Flat</span>` : i.flat === "No" ? `<span class="chip hu">Not flat</span>` : `<span class="chip amber">Check</span>`;
+  const itemRow = i => `<li><span class="fi">${esc(i.item)}${i.qty > 1 ? ` <span class="meta">x${i.qty}</span>` : ""}</span><span class="fa"><span class="num">${money(i.amount)}</span><button class="flatbtn" data-flip="${esc(i.id)}" title="Tap to change">${state(i)}</button></span></li>`;
+  const checkRow = i => `<li><span class="fi">${esc(i.item)} <span class="meta">${esc(i.shop)} ${fmtD(i.date)}</span></span><span class="fa"><span class="num">${money(i.amount)}</span><button class="flatbtn chip good" data-set="${esc(i.id)}" data-v="Yes">Flat</button><button class="flatbtn chip hu" data-set="${esc(i.id)}" data-v="No">Not flat</button></span></li>`;
+  const groups = [];
+  inv.forEach(i => { const k = i.invoice || (i.shop + i.date); let g = groups.find(x => x.key === k); if (!g) groups.push(g = { key: k, shop: i.shop, date: i.date, items: [] }); g.items.push(i); });
+  groups.sort((a, b) => b.date.localeCompare(a.date));
+  const invBlock = g => {
+    const f = sum(g.items.filter(i => i.flat === "Yes")), n = sum(g.items.filter(i => i.flat === "No")), c = g.items.filter(i => !i.flat).length;
+    return `<details class="inv" data-inv="${esc(g.key)}" ${INV_OPEN.has(g.key) ? "open" : ""}><summary><span>${esc(g.shop)} <span class="meta">${fmtD(g.date)}</span></span><span class="meta num">flat ${money(f)} · not flat ${money(n)}${c ? ` · ${c} to check` : ""}</span></summary><ul class="plain flatlist">${g.items.map(itemRow).join("")}</ul></details>`;
+  };
+  const recent = groups.filter(g => g.date > flatLast()), older = groups.filter(g => g.date <= flatLast());
   p.innerHTML = `
-    <div class="reimb-line"><span class="eyebrow">Flat reimbursement</span><span>${last}</span></div>
-    <div class="reimb-actions">
+    <div class="reimb-line"><span class="eyebrow">To claim</span><strong class="num">${money(sum(claim))}</strong></div>
+    <div class="meta">${claim.length} item${claim.length === 1 ? "" : "s"} since last reimbursed: ${last}</div>
+    <div class="reimb-actions" style="margin-top:8px">
       ${r.last === D.today ? "" : `<button class="primary" id="reimbToday">Reimbursed up to today</button>`}
       ${reimbEditing ? `<input id="reimbDate" type="date" value="${r.last}" aria-label="Last reimbursed date">` : `<button class="linkbtn" id="reimbChange">Change date</button>`}
-    </div>`;
-  const set = v => { const old = r.last; r.last = v; reimbEditing = false; renderReimb(); save("setReimbursed", [r.account, v], () => { r.last = old; }); };
+    </div>
+    ${check.length ? `<div class="eyebrow" style="margin-top:14px">Check these</div><ul class="plain flatlist">${check.map(checkRow).join("")}</ul>` : ""}
+    ${recent.length ? `<div class="eyebrow" style="margin-top:14px">Invoices since last reimbursed</div>${recent.map(invBlock).join("")}` : ""}
+    ${older.length ? `<div class="eyebrow" style="margin-top:14px">Already reimbursed</div>${older.map(invBlock).join("")}` : ""}
+    <div class="meta" style="margin-top:12px">Attach an invoice in Claude to add it here. Tap a tag to change it.</div>`;
+  const set = v => { const old = r.last; r.last = v; reimbEditing = false; render(); save("setReimbursed", [r.account, v], () => { r.last = old; }); };
+  const setFlat = (id, v) => {
+    const i = inv.find(x => x.id === id); if (!i) return;
+    const old = i.flat; i.flat = v; cacheData(); render();
+    save("setInvoiceFlat", [id, v], () => { i.flat = old; });
+  };
   if ($("reimbToday")) $("reimbToday").onclick = () => set(D.today);
   if ($("reimbChange")) $("reimbChange").onclick = () => { reimbEditing = true; renderReimb(); $("reimbDate").focus(); };
   if ($("reimbDate")) $("reimbDate").onchange = e => { if (e.target.value) set(e.target.value); };
+  p.querySelectorAll("[data-set]").forEach(b => b.onclick = () => setFlat(b.dataset.set, b.dataset.v));
+  p.querySelectorAll("[data-flip]").forEach(b => b.onclick = e => { e.preventDefault(); const i = inv.find(x => x.id === b.dataset.flip); if (i) setFlat(i.id, i.flat === "Yes" ? "No" : "Yes"); });
+  p.querySelectorAll("details.inv").forEach(d => d.ontoggle = () => { d.open ? INV_OPEN.add(d.dataset.inv) : INV_OPEN.delete(d.dataset.inv); });
 }
 
 let balEditing = null;
