@@ -728,7 +728,7 @@ function tagPicker(t, i) {
 const groupRank = t => { const s = shownLabel(t); return s ? labelRank(s) : 999; };
 function effortMode() {
   const en = energyList().filter(m => m.date === D.today).sort((a, b) => a.time.localeCompare(b.time)).pop();
-  const timed = ((D.cal && D.cal.today) || []).filter(e => !e.allDay && !e.headsUp).length + goingDance(D.today, D.today).length;
+  const timed = liveToday((D.cal && D.cal.today) || []).filter(e => !e.allDay && !e.headsUp).length + goingDance(D.today, D.today).length;
   const busy = timed >= 2;
   if (busy || (en && en.score <= 2)) return "quick";
   if (en && en.score >= 4) return "focus";
@@ -822,6 +822,19 @@ function dueText(b) {
 }
 
 const isoOf = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+// A timed event drops off an hour after it ends (or two hours after it starts if it has no end). All-day events stay all day.
+function eventGone(e) {
+  const now = new Date(), todayIso = isoOf(now);
+  if (e.date && e.date < todayIso && (!e.allDay)) return true;
+  if (e.allDay || !e.start) return false;
+  const day = e.date || todayIso, [sh, sm] = e.start.split(":").map(Number);
+  const start = new Date(day + "T00:00:00"); start.setHours(sh, sm, 0, 0);
+  let end;
+  if (e.end) { const [eh, em] = e.end.split(":").map(Number); end = new Date(start); end.setHours(eh, em, 0, 0); if (end < start) end.setDate(end.getDate() + 1); }
+  else end = new Date(start.getTime() + 60 * 6e4);
+  return now.getTime() > end.getTime() + 60 * 6e4;
+}
+const liveToday = list => list.filter(e => !eventGone(e));
 // The payments for a bill this pay cycle, each with its own key so it can be ticked on its own.
 // A monthly bill with no due day still gets one payment per cycle.
 function payments(b) {
@@ -1269,7 +1282,7 @@ function renderCalendar() {
   if (!$("calToday")) return;
   if (!D.cal) { ["calToday", "calToday2", "calUpcoming", "calDance"].forEach(id => { $(id).innerHTML = `<div class="meta">Loading…</div>`; }); return; }
   const hu = D.cal.headsUp || [];
-  const todayList = [...D.cal.today, ...goingDance(D.today, D.today)].sort(byTime);
+  const todayList = liveToday([...D.cal.today, ...goingDance(D.today, D.today)]).sort(byTime);
   const upList = [...D.cal.upcoming, ...goingDance(plusDays(D.today, 1), plusDays(D.today, 7))].sort(byTime);
   $("calToday").innerHTML = todayList.length ? `<ul class="plain cal">${todayList.map(eventLine).join("")}</ul>` : `<div class="meta">Nothing scheduled for today.</div>`;
   $("calToday2").innerHTML = $("calToday").innerHTML;
@@ -1536,6 +1549,7 @@ function renderClock() {
   if (el) el.textContent = new Date().toLocaleTimeString("en-NZ", { hour: "numeric", minute: "2-digit" }).replace(" ", "");
 }
 setInterval(renderClock, 20000);
+setInterval(() => { if (D && D.cal) { renderCalendar(); renderOnThisDay(); } }, 5 * 60 * 1000);
 const WEATHER_WORDS = c => c === 0 ? "Clear" : c <= 2 ? "Partly cloudy" : c === 3 ? "Cloudy" : c <= 48 ? "Fog" : c <= 57 ? "Drizzle" : c <= 67 ? "Rain" : c <= 77 ? "Snow" : c <= 82 ? "Showers" : c <= 86 ? "Snow showers" : "Thunderstorms";
 function renderWeather() {
   const el = $("weather"), w = D.weather;
@@ -1591,7 +1605,7 @@ function renderOnThisDay() {
   if (today.getDay() === 4 && !(D.rentPaid || []).includes(D.today)) items.push(`<span class="otd"><span class="chip good">Rent</span>${money(Number(D.summary.rent) + Number(D.summary.expenses))}</span>`);
   (D.birthdays || []).forEach(b => { if (b.date && nextBirthday(b.date).getTime() === today.getTime()) if (bdRemind(b) !== "off") items.push(`<span class="otd"><span class="chip amber">${b.type === "Anniversary" ? "Anniversary" : "Birthday"}</span>${esc(b.name)}</span>`); });
   (D.renewals || []).forEach(r => { if (r.due === D.today) items.push(`<span class="otd"><span class="chip optional">Renewal</span>${esc(r.name)}</span>`); });
-  [...((D.cal && D.cal.today) || []), ...goingDance(D.today, D.today)].sort(byTime).forEach(e => items.push(`<span class="otd"><span class="chip note">${e.allDay ? "All day" : fmtTime(e.start)}</span>${esc(e.title)}</span>`));
+  liveToday([...((D.cal && D.cal.today) || []), ...goingDance(D.today, D.today)]).sort(byTime).forEach(e => items.push(`<span class="otd"><span class="chip note">${e.allDay ? "All day" : fmtTime(e.start)}</span>${esc(e.title)}</span>`));
   box.innerHTML = items.length ? `<section class="otdstrip" aria-label="On this day"><span class="eyebrow">Today</span>${items.join("")}</section>` : "";
 }
 
