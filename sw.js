@@ -1,6 +1,6 @@
 // Keeps the app's page on the device so it opens instantly, even offline.
 // Shows the saved copy first and fetches the newest in the background for next time.
-const CACHE = "today-v1";
+const CACHE = "desirepath-v2";
 const FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

@@ -1,6 +1,6 @@
 {
-  "name": "Today",
-  "short_name": "Today",
+  "name": "Desire Path",
+  "short_name": "Desire Path",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
