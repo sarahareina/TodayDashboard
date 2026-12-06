@@ -538,7 +538,7 @@ function render() {
     <div id="chatlinks"></div>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
-      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `<span class="tlong">Job search</span><span class="tshort">Jobs</span>`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["shop", "Shopping", shopLeft() ? `<span class="count">${shopLeft()}</span>` : ""], ["meals", "Meals", mealsShortTab() ? `<span class="count notify" title="Meals short until the next delivery">${mealsShortTab()}</span>` : ""], ["mood", "Mood", ""]]
+      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `Jobs`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["shop", "Shopping", shopLeft() ? `<span class="count">${shopLeft()}</span>` : ""], ["meals", "Meals", mealsShortTab() ? `<span class="count notify" title="Meals short until the next delivery">${mealsShortTab()}</span>` : ""], ["mood", "Mood", ""]]
         .map(([k, label, badge]) => `<button role="tab" class="tab${TAB === k ? " active" : ""}" data-tab="${k}" aria-selected="${TAB === k}">${label}${badge}</button>`).join("")}
     </nav>
 
@@ -1386,12 +1386,21 @@ function renderJobs() {
   const closed = sorted.filter(j => !ACTIVE.includes(j.status));
   const shown = sorted.filter(j => showClosedJobs || ACTIVE.includes(j.status));
   const d = iso => iso ? fmtDue(parseIso(iso)) : "";
+  // Next step date: Today, Tomorrow, the weekday within the coming week, otherwise the date.
+  const near = iso => {
+    if (!iso) return "";
+    const n = Math.round((parseIso(iso) - parseIso(D.today)) / 864e5);
+    if (n === 0) return "today";
+    if (n === 1) return "tomorrow";
+    if (n > 1 && n < 7) return parseIso(iso).toLocaleDateString("en-NZ", { weekday: "long" });
+    return d(iso);
+  };
   box.innerHTML = shown.map((j, i) => editingJob === j.id
     ? `<form class="billform jobform" id="jf${i}">${jobFields("ej", j)}<div class="formactions"><button class="primary" type="submit">Save</button> <button type="button" data-jcancel>Cancel</button></div></form>`
     : `<div class="job jobrow">
         <div class="jobmain"><strong>${esc(j.company || j.role || "Company not set")}</strong>
           ${j.roleType || j.contract ? `<div class="jobtags">${[j.roleType, j.contract].filter(Boolean).map(t => `<span class="tchip jtag">${esc(t)}</span>`).join("")}</div>` : j.company && j.role ? `<div class="meta">${esc(j.role)}</div>` : ""}
-          <div class="meta">${j.applied ? `Applied ${d(j.applied)}` : ""}${j.next ? ` · Next: ${esc(j.next)}` : ""}${j.nextDate ? ` <span class="num">${d(j.nextDate)}</span>` : ""}</div></div>
+          <div class="meta">${j.applied ? `Applied ${d(j.applied)}` : ""}${j.next ? ` · Next: ${esc(j.next)}` : ""}${j.nextDate ? ` <span class="num">${near(j.nextDate)}</span>` : ""}</div></div>
         <div class="jobside">
           <select class="chipselect ${JOB_CLASS[j.status] || "note"}" data-jstatus="${esc(j.id)}" aria-label="Status">${JOB_STATUSES.map(s => `<option ${s === j.status ? "selected" : ""}>${s}</option>`).join("")}</select>
           ${j.link ? `<a class="linkbtn" href="${esc(j.link)}" target="_blank" rel="noopener">Ad</a>` : ""}
