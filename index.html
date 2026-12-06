@@ -369,7 +369,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { moodgtd: true, todos: true, mailreview: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
+let OPEN = { shoplist: true, chemistlist: true, moodgtd: true, todos: true, mailreview: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -621,7 +621,10 @@ function render() {
     ${(D.appList || []).length ? sec("applied", `Applied<span class="count">${D.appList.length}</span>`, "", appliedList()) : ""}
     </div>
 
-    <div class="tabpanel" data-panel="shop" ${TAB === "shop" ? "" : "hidden"}><div class="panel shoppanel" id="shop"></div><div class="panel shoppanel" id="chemist" style="margin-top:14px"></div></div>
+    <div class="tabpanel" data-panel="shop" ${TAB === "shop" ? "" : "hidden"}>
+      ${sec("shoplist", `Food shop${shopList("Food shop").filter(x => !x.done).length ? ` <span class="count">${shopList("Food shop").filter(x => !x.done).length}</span>` : ""}`, "", `<div id="shop"></div>`)}
+      ${sec("chemistlist", `Chemist${shopList("Chemist").filter(x => !x.done).length ? ` <span class="count">${shopList("Chemist").filter(x => !x.done).length}</span>` : ""}`, "", `<div id="chemist"></div>`)}
+    </div>
 
     <div class="tabpanel" data-panel="meals" ${TAB === "meals" ? "" : "hidden"}>${mealsPanel()}</div>
 
@@ -1786,8 +1789,7 @@ function renderShopList(cfg) {
   if (!box) return;
   const k = cfg.box, list = shopList(cfg.list), todo = list.filter(s => !s.done), got = list.filter(s => s.done);
   const row = s => `<li><input type="checkbox" class="check" id="${k}-${esc(s.id)}" data-shopid="${esc(s.id)}" ${s.done ? "checked" : ""}><label for="${k}-${esc(s.id)}" class="${s.done ? "muted" : ""}" style="${s.done ? "text-decoration:line-through" : ""}">${esc(s.item)}</label></li>`;
-  box.innerHTML = `<h2 style="margin:0 0 10px">${cfg.list}${todo.length ? ` <span class="meta">${todo.length}</span>` : ""}</h2>
-    <form class="addrow" data-add="${k}"><input placeholder="Add an item" aria-label="Add to ${cfg.list}" autocomplete="off"><button class="primary" type="submit">Add</button></form>
+  box.innerHTML = `<form class="addrow" data-add="${k}"><input placeholder="Add an item" aria-label="Add to ${cfg.list}" autocomplete="off"><button class="primary" type="submit">Add</button></form>
     ${todo.length ? `<ul class="plain shoplist">${todo.map(row).join("")}</ul>` : `<div class="meta" style="margin:10px 0">Nothing on the list.</div>`}
     ${got.length ? `<div class="eyebrow" style="margin-top:12px">${cfg.got}</div><ul class="plain shoplist">${got.map(row).join("")}</ul><button class="linkbtn subtle" data-clear="${k}">Clear ticked</button>` : ""}
     <div class="meta" style="margin-top:12px">Tip: a Google Task starting ${cfg.tip} lands here.</div>`;
