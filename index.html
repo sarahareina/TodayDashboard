@@ -65,6 +65,7 @@ li.headsup{color:var(--muted)}
 .availgrid{grid-template-columns:1fr auto}
 .shoplist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .shoppanel{padding:16px 18px}
+.feelchips{display:flex;flex-wrap:wrap;gap:6px}
 .mealadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mealadd input[type=text],.mealadd #mealName{flex:1;min-width:140px}
 .ovenpick{display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -372,7 +373,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { shoplist: true, chemistlist: true, moodgtd: true, todos: true, mailreview: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
+let OPEN = { moodfeel: true, shoplist: true, chemistlist: true, moodgtd: true, todos: true, mailreview: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -2070,7 +2071,7 @@ function renderReview() {
   if (sw.length) { const ah = avgOf(sw.map(s => s.hours)), aq = avgOf(sw.filter(s => s.quality != null).map(s => s.quality)); tiles.push(["Sleep", `<strong class="num">${hoursLabel(ah)}</strong> <span class="meta">average</span>`, `${sw.length} night${sw.length === 1 ? "" : "s"} logged${aq !== null ? ` · mostly ${SLEEPQ[Math.round(aq)].toLowerCase()}` : ""}`]); }
   if (ens.length) { const ea = avgOf(ens.map(m => m.score)); tiles.push(["Energy", `<span class="moodstat">${battery(Math.round(ea), 24)}<strong>${energyName(ea)}</strong></span>`, `${ens.length} check-in${ens.length === 1 ? "" : "s"}`]); }
   // What you did
-  const log = (D.dayLog || []).filter(x => x.date >= from && x.date <= t);
+  const log = (D.dayLog || []).filter(x => x.date >= from && x.date <= t && !x.item.startsWith(FEEL_PREFIX));
   if (log.length) {
     const counts = {}; log.forEach(x => { counts[x.item] = (counts[x.item] || 0) + 1; });
     const daysLogged = new Set(log.map(x => x.date)).size;
@@ -2147,9 +2148,43 @@ function renderMoodRow() {
     <div class="faces">${[1, 2, 3, 4, 5].map(s => `<button class="facebtn${esel === s ? " on" : ""}${esel && esel !== s ? " dim" : ""}" data-energy="${s}" aria-label="Energy ${ENERGY[s].name}" aria-pressed="${esel === s}" title="${ENERGY[s].name}">${battery(s)}<span>${ENERGY[s].name}</span></button>`).join("")}</div></div>
   </section>`;
   renderSleepLine(box.querySelector(".moodrow"));
+  renderFeelings(box.querySelector(".moodrow"));
   box.querySelectorAll("[data-mood]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.mood, "Mood"));
   box.querySelectorAll("[data-energy]").forEach(b => b.onclick = () => logMoodTap(+b.dataset.energy, "Energy"));
   renderDayCheck();
+}
+
+/* Stronger feelings: occasional, on top of the mood baseline. Tucked behind "Something stronger?" until used today.
+   The list is the Settings row "emotions|list" (comma separated). Saved in the Day log as "Feeling: <name>". */
+const FEEL_PREFIX = "Feeling: ";
+const DEFAULT_FEELINGS = "Emotional, Anxious, Overwhelmed, Frustrated, Angry, Sad, Really happy, Excited, Proud";
+let feelOpen = false;
+const feelingList = () => String((D.settings || {})["emotions|list"] || DEFAULT_FEELINGS).split(",").map(x => x.trim()).filter(Boolean);
+const feltOn = (date, f) => (D.dayLog || []).some(x => x.date === date && x.item === FEEL_PREFIX + f);
+const feelingsLog = () => (D.dayLog || []).filter(x => x.item.startsWith(FEEL_PREFIX)).map(x => ({ date: x.date, name: x.item.slice(FEEL_PREFIX.length) }));
+function renderFeelings(row) {
+  if (!row) return;
+  const date = D.today, list = feelingList(), today = list.filter(f => feltOn(date, f));
+  const div = document.createElement("div");
+  div.className = "mline feelline";
+  if (!feelOpen && !today.length) {
+    div.innerHTML = `<button class="linkbtn subtle" id="feelOpen">Something stronger?</button>`;
+  } else {
+    div.innerHTML = `<span class="moodq">Feeling</span><div class="feelchips">${list.map(f => { const on = feltOn(date, f); return `<button class="gobtn daytog${on ? " on" : ""}" data-feel="${esc(f)}" aria-pressed="${on}">${esc(f)}</button>`; }).join("")}</div>`;
+  }
+  const check = row.querySelector(".daycheck");
+  row.insertBefore(div, check || null);
+  if ($("feelOpen")) $("feelOpen").onclick = () => { feelOpen = true; renderMoodRow(); };
+  div.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => {
+    const item = FEEL_PREFIX + b.dataset.feel, on = !feltOn(date, b.dataset.feel);
+    D.dayLog = D.dayLog || [];
+    if (on) D.dayLog.push({ date, item }); else D.dayLog = D.dayLog.filter(x => !(x.date === date && x.item === item));
+    feelOpen = true; renderMoodRow(); cacheData();
+    if (TAB === "mood") render();
+    save("setDayItem", [date, item, on], () => {
+      if (on) D.dayLog = D.dayLog.filter(x => !(x.date === date && x.item === item)); else D.dayLog.push({ date, item });
+    });
+  });
 }
 
 /* Sleep: asked until both are logged for the night, then hidden until 5am the next day. */
@@ -2244,6 +2279,15 @@ function moodDays(list) {
 function avgOf(list) { return list.length ? list.reduce((a, b) => a + b, 0) / list.length : null; }
 function moodName(v) { return moodLevel(v).name; }
 function moodColour(v) { return moodLevel(v).colour; }
+// Mood tab: stronger feelings over the last 30 days, with the days they came up.
+function feelingsHtml() {
+  const from = plusDays(D.today, -29), list = feelingsLog().filter(x => x.date >= from);
+  if (!list.length) return "";
+  const by = {}; list.forEach(x => { (by[x.name] = by[x.name] || []).push(x.date); });
+  const names = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
+  const fmt = iso => parseIso(iso).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" });
+  return sec("moodfeel", "Stronger feelings", "", `<ul class="plain">${names.map(n => `<li style="padding:4px 0"><strong>${esc(n)}</strong> <span class="meta">${by[n].length} day${by[n].length === 1 ? "" : "s"}: ${by[n].sort().reverse().map(fmt).join(", ")}</span></li>`).join("")}</ul><div class="meta" style="margin-top:6px">Last 30 days.</div>`);
+}
 function moodPanel() {
   const all = moodList(), en = energyList();
   if (!all.length && !en.length && !(D.sleep || []).length) return `<div class="panel moodempty meta">Your mood and energy history builds up here as you log from the Daily tab.</div>`;
@@ -2349,6 +2393,7 @@ function moodPanel() {
     + gtdHtml
     + sleepHtml
     + (didRows ? sec("moodwhat", "What you did", "", didRows) : "")
+    + feelingsHtml()
     + sec("moodweek", "Last 7 days", "", `<div class="mbars">${bars.join("")}</div><div class="mlegend meta"><span><i style="background:${moodColour(4)}"></i>Mood</span><span><i style="background:${ENERGY[4].colour}"></i>Energy</span></div>`)
     + sec("moodmonth", "Last 30 days", "", `<div class="mcells">${cells.join("")}</div><div class="mlegend meta">${MOOD_LEVELS.map(l => `<span><i style="background:${l.colour}"></i>${l.name}</span>`).join("")}</div><div class="meta" style="margin-top:4px">Colours show mood.</div>`)
     + sec("moodtime", "Patterns", "", `<div class="eyebrow">Time of day</div>${slotRows.map(hbar).join("")}<div class="eyebrow" style="margin-top:10px">Day of the week</div>${dows.map(hbar).join("")}`);
