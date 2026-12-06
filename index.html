@@ -621,7 +621,7 @@ function render() {
     ${(D.appList || []).length ? sec("applied", `Applied<span class="count">${D.appList.length}</span>`, "", appliedList()) : ""}
     </div>
 
-    <div class="tabpanel" data-panel="shop" ${TAB === "shop" ? "" : "hidden"}><div class="panel shoppanel" id="shop"></div></div>
+    <div class="tabpanel" data-panel="shop" ${TAB === "shop" ? "" : "hidden"}><div class="panel shoppanel" id="shop"></div><div class="panel shoppanel" id="chemist" style="margin-top:14px"></div></div>
 
     <div class="tabpanel" data-panel="meals" ${TAB === "meals" ? "" : "hidden"}>${mealsPanel()}</div>
 
@@ -666,6 +666,7 @@ function render() {
     if (!v) return;
     $("newTodo").value = "";
     if (SHOP_RE.test(v)) { addShopLocal(v); toast("Added to Food shop"); return; }
+    if (CHEMIST_RE.test(v)) { addShopLocal(v); toast("Added to Chemist"); return; }
     call("addTodo", v, $("newTodoLabel").value).then(todos => { D.todos = todos; renderTodos(); toast("Added"); })
       .catch(err => toast("Couldn't add: " + err.message, true));
   };
@@ -1769,39 +1770,54 @@ function renderInboxes() {
   });
 }
 
-/* ---------- Food shop ----------
-   Add here, or create a Google Task (or to-do) starting "Food shop", e.g. "Food shop milk": it moves here. */
+/* ---------- Shopping lists: Food shop and Chemist ----------
+   Add here, or create a Google Task (or to-do) starting "Food shop" or "Chemist", e.g. "Food shop milk": it moves to that list. */
 const SHOP_RE = /^\s*food\s*shop\b\s*[:\-–,]?\s*(.+)$/i;
+const CHEMIST_RE = /^\s*(?:chemist|pharmacy)\b\s*[:\-–,]?\s*(.+)$/i;
+const SHOP_LISTS = [
+  { list: "Food shop", box: "shop", got: "In the trolley", tip: '"Food shop milk"' },
+  { list: "Chemist", box: "chemist", got: "In the basket", tip: '"Chemist sunscreen"' }
+];
+const shopList = name => (D.shop || []).filter(s => (s.list || "Food shop") === name);
 const shopLeft = () => (D.shop || []).filter(s => !s.done).length;
-function renderShop() {
-  const box = $("shop");
-  const list = D.shop || [], todo = list.filter(s => !s.done), got = list.filter(s => s.done);
-  const row = s => `<li><input type="checkbox" class="check" id="shop-${esc(s.id)}" data-shop="${esc(s.id)}" ${s.done ? "checked" : ""}><label for="shop-${esc(s.id)}" class="${s.done ? "muted" : ""}" style="${s.done ? "text-decoration:line-through" : ""}">${esc(s.item)}</label></li>`;
-  box.innerHTML = `<form class="addrow" id="shopAdd"><input id="shopItem" placeholder="Add an item" aria-label="Add a shopping item" autocomplete="off"><button class="primary" type="submit">Add</button></form>
+function renderShop() { SHOP_LISTS.forEach(renderShopList); }
+function renderShopList(cfg) {
+  const box = $(cfg.box);
+  if (!box) return;
+  const k = cfg.box, list = shopList(cfg.list), todo = list.filter(s => !s.done), got = list.filter(s => s.done);
+  const row = s => `<li><input type="checkbox" class="check" id="${k}-${esc(s.id)}" data-shopid="${esc(s.id)}" ${s.done ? "checked" : ""}><label for="${k}-${esc(s.id)}" class="${s.done ? "muted" : ""}" style="${s.done ? "text-decoration:line-through" : ""}">${esc(s.item)}</label></li>`;
+  box.innerHTML = `<h2 style="margin:0 0 10px">${cfg.list}${todo.length ? ` <span class="meta">${todo.length}</span>` : ""}</h2>
+    <form class="addrow" data-add="${k}"><input placeholder="Add an item" aria-label="Add to ${cfg.list}" autocomplete="off"><button class="primary" type="submit">Add</button></form>
     ${todo.length ? `<ul class="plain shoplist">${todo.map(row).join("")}</ul>` : `<div class="meta" style="margin:10px 0">Nothing on the list.</div>`}
-    ${got.length ? `<div class="eyebrow" style="margin-top:12px">In the trolley</div><ul class="plain shoplist">${got.map(row).join("")}</ul><button class="linkbtn subtle" id="shopClear">Clear ticked</button>` : ""}
-    <div class="meta" style="margin-top:12px">Tip: a Google Task starting "Food shop", like "Food shop milk", lands here.</div>`;
-  $("shopAdd").onsubmit = e => {
+    ${got.length ? `<div class="eyebrow" style="margin-top:12px">${cfg.got}</div><ul class="plain shoplist">${got.map(row).join("")}</ul><button class="linkbtn subtle" data-clear="${k}">Clear ticked</button>` : ""}
+    <div class="meta" style="margin-top:12px">Tip: a Google Task starting ${cfg.tip} lands here.</div>`;
+  box.querySelector("[data-add]").onsubmit = e => {
     e.preventDefault();
-    const v = $("shopItem").value.trim();
+    const inp = e.target.querySelector("input"), v = inp.value.trim();
     if (!v) return;
-    addShopLocal(v);
+    inp.value = "";
+    addShopLocal(v, cfg.list);
   };
-  box.querySelectorAll("[data-shop]").forEach(c => c.onchange = () => {
-    const s = list.find(x => x.id === c.dataset.shop); if (!s) return;
+  box.querySelectorAll("[data-shopid]").forEach(c => c.onchange = () => {
+    const s = list.find(x => x.id === c.dataset.shopid); if (!s) return;
     s.done = c.checked; cacheData(); render();
     save("setShopDone", [s.id, s.done], () => { s.done = !s.done; });
   });
-  if ($("shopClear")) $("shopClear").onclick = () => {
-    const keep = D.shop; D.shop = D.shop.filter(s => !s.done); cacheData(); render();
-    call("clearShopDone").then(s => { if (Array.isArray(s)) D.shop = s; render(); cacheData(); }).catch(err => { D.shop = keep; render(); toast("Couldn't clear: " + (err.message || err), true); });
+  const clr = box.querySelector("[data-clear]");
+  if (clr) clr.onclick = () => {
+    const keep = D.shop; D.shop = D.shop.filter(s => !(s.done && (s.list || "Food shop") === cfg.list)); cacheData(); render();
+    call("clearShopDone", cfg.list).then(s => { if (Array.isArray(s)) D.shop = s; render(); cacheData(); }).catch(err => { D.shop = keep; render(); toast("Couldn't clear: " + (err.message || err), true); });
   };
 }
-function addShopLocal(text) {
-  const m = text.match(SHOP_RE), item = m ? m[1].trim() : text;
-  const temp = { id: "tmp-" + Date.now(), item, done: false };
+// Works out the list from a "Food shop ..." or "Chemist ..." prefix, otherwise uses the list it was added on.
+function addShopLocal(text, list) {
+  let item = text;
+  const f = text.match(SHOP_RE), c = text.match(CHEMIST_RE);
+  if (f) { item = f[1].trim(); list = "Food shop"; } else if (c) { item = c[1].trim(); list = "Chemist"; }
+  list = list || "Food shop";
+  const temp = { id: "tmp-" + Date.now(), item, done: false, list };
   D.shop = [...(D.shop || []), temp]; render();
-  call("addShopItem", item).then(s => { if (Array.isArray(s)) D.shop = s; render(); cacheData(); })
+  call("addShopItem", item, list).then(s => { if (Array.isArray(s)) D.shop = s; render(); cacheData(); })
     .catch(err => { D.shop = D.shop.filter(x => x !== temp); render(); toast("Couldn't add: " + (err.message || err), true); });
 }
 // syncTasks returns { todos, shop } (or just the to-dos from older code).
