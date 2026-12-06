@@ -65,6 +65,9 @@ li.headsup{color:var(--muted)}
 .availgrid{grid-template-columns:1fr auto}
 .shoplist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .shoppanel{padding:16px 18px}
+.mealadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mealadd input[type=text],.mealadd #mealName{flex:1;min-width:140px}
+.ovenpick{display:flex;align-items:center;gap:4px;white-space:nowrap}
 .giftlist{display:grid;gap:0;margin-bottom:10px}
 .giftlist li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .giftmain{flex:1;min-width:0}
@@ -1925,7 +1928,11 @@ function mealsPanel() {
   const coming = {};
   (D.meals || []).filter(m => m.left > 0 && m.arrives && m.arrives > D.today).forEach(m => { coming[m.arrives] = (coming[m.arrives] || 0) + m.left; });
   const comingLine = Object.keys(coming).sort().map(d => `${coming[d]} arriving ${parseIso(d).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" })}`).join(" · ");
-  if (!meals.length) return `<div class="panel moodempty meta">${comingLine ? comingLine + "." : "No meals in yet. Send Claude a screenshot or list of your order and they'll show here."}${mealShort(0) ? ` ${mealShort(0)} short.` : ""}</div>`;
+  const addForm = `<form class="addrow mealadd" id="mealAdd"><input id="mealName" placeholder="Add a meal" aria-label="Meal name" autocomplete="off" list="mealNames">
+      <select id="mealCount" aria-label="How many">${[1, 2, 3, 4].map(n => `<option>${n}</option>`).join("")}</select>
+      <label class="meta ovenpick"><input type="checkbox" id="mealOven"> Oven</label><button class="primary" type="submit">Add</button></form>
+    <datalist id="mealNames">${[...new Set((D.mealNames || []).concat((D.meals || []).map(m => m.name)))].map(n => `<option value="${esc(n)}">`).join("")}</datalist>`;
+  if (!meals.length) return `<div class="panel moodempty meta">${comingLine ? comingLine + "." : "No meals in yet. Add one below, or send Claude a screenshot or list of your order."}${mealShort(0) ? ` ${mealShort(0)} short.` : ""}</div><div class="panel" style="margin-top:14px">${addForm}</div>`;
   const total = meals.reduce((a, m) => a + m.left, 0), oven = ovenLeft();
   const row = m => `<li class="meal"><span class="mealname">${esc(m.name)}${m.oven ? ` <span class="tchip oventag">Oven</span>` : ""}</span>
     <span class="num mealleft">${m.left} left</span>
@@ -1935,7 +1942,8 @@ function mealsPanel() {
       <div><strong class="num">${total}</strong><span class="meta">meals left</span></div>
       <div><strong class="num">${oven}</strong><span class="meta">oven</span></div>
       ${mealShort(total) ? `<div><strong class="num">${mealShort(total)}</strong><span class="meta">short</span></div>` : ""}</div>
-      ${comingLine ? `<div class="meta" style="margin-top:6px">${comingLine}</div>` : ""}</section>`
+      ${comingLine ? `<div class="meta" style="margin-top:6px">${comingLine}</div>` : ""}</section>
+    <div class="panel" style="margin-bottom:14px">${addForm}</div>`
     + sec("meallist", "What's in", "", (ovenList.length ? `<div class="eyebrow">Oven only</div><ul class="plain meals">${ovenList.map(row).join("")}</ul>` : "")
       + (other.length ? `<div class="eyebrow" style="${ovenList.length ? "margin-top:12px" : ""}">Anytime</div><ul class="plain meals">${other.map(row).join("")}</ul>` : ""));
 }
@@ -1962,6 +1970,23 @@ function mealShort(inCount) {
   return Math.max(0, n - inCount);
 }
 function bindMeals() {
+  const f = $("mealAdd");
+  if (f) {
+    // Ticks Oven when the name matches a meal you've had before that was oven only.
+    $("mealName").oninput = () => { const v = $("mealName").value.trim().toLowerCase(); if ((D.meals || []).some(m => m.oven && m.name.toLowerCase() === v)) $("mealOven").checked = true; };
+    f.onsubmit = e => {
+      e.preventDefault();
+      const name = $("mealName").value.trim(), count = +$("mealCount").value, oven = $("mealOven").checked;
+      if (!name) return;
+      const keep = D.meals;
+      const same = (D.meals || []).find(m => m.left > 0 && m.name.toLowerCase() === name.toLowerCase());
+      if (same) D.meals = D.meals.map(m => m === same ? { ...m, left: m.left + count, oven: m.oven || oven } : m);
+      else D.meals = [...(D.meals || []), { id: "tmp-" + Date.now(), name, left: count, oven, arrives: D.today }];
+      render(); toast(`Added ${count > 1 ? count + " x " : ""}${name}`);
+      call("addMeal", name, count, oven).then(r => { if (Array.isArray(r)) D.meals = r; render(); cacheData(); })
+        .catch(err => { D.meals = keep; render(); toast("Couldn't add: " + (err.message || err), true); });
+    };
+  }
   document.querySelectorAll("[data-ate]").forEach(b => b.onclick = () => {
     const m = (D.meals || []).find(x => x.id === b.dataset.ate);
     if (!m) return;
