@@ -65,6 +65,10 @@ li.headsup{color:var(--muted)}
 .availgrid{grid-template-columns:1fr auto}
 .shoplist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .shoppanel{padding:16px 18px}
+.offercard{padding:16px 18px;margin-bottom:14px;border-color:var(--accent,#3a5838)}
+.offerbar{height:6px;background:var(--line);border-radius:3px;margin:12px 0 8px;overflow:hidden}.offerbar i{display:block;height:100%;background:#3a5838;border-radius:3px}
+.offersteps li{display:flex;align-items:center;gap:8px}.offersteps label{flex:1}
+.gotjob{font-size:1rem;padding:10px 16px}
 .feelchips{display:flex;flex-wrap:wrap;gap:6px}
 .mealadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mealadd input[type=text],.mealadd #mealName{flex:1;min-width:140px}
@@ -494,6 +498,7 @@ function save(fn, args, undo) {
 }
 
 function render() {
+  if (TAB === "jobsearch" && isHidden("jobstab")) TAB = "daily";
   D.bills.forEach(b => { b.frequency = b.frequency || "Monthly"; b.type = b.type || "Bill"; });
   const s = D.summary;
   const start = parseIso(s.cycleStart), end = parseIso(s.cycleEnd);
@@ -542,7 +547,7 @@ function render() {
     <div id="chatlinks"></div>
 
     <nav class="tabs" role="tablist" aria-label="Dashboard areas">
-      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ["jobsearch", `Jobs`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""], ["shop", "Shopping", shopLeft() ? `<span class="count">${shopLeft()}</span>` : ""], ["meals", "Meals", mealsShortTab() ? `<span class="count notify" title="Meals short until the next delivery">${mealsShortTab()}</span>` : ""], ["mood", "Mood", ""]]
+      ${[["daily", "Daily", ""], ["calendar", `<span class="tlong">Calendar</span><span class="tshort">Cal</span>`, birthdaysSoon() ? `<span class="count">${birthdaysSoon()}</span>` : ""], ["finances", `<span class="tlong">Finances</span><span class="tshort">Money</span>`, finAlerts ? `<span class="notify">${finAlerts}</span>` : ""], ...(isHidden("jobstab") ? [] : [["jobsearch", `Jobs`, activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""]]), ["shop", "Shopping", shopLeft() ? `<span class="count">${shopLeft()}</span>` : ""], ["meals", "Meals", mealsShortTab() ? `<span class="count notify" title="Meals short until the next delivery">${mealsShortTab()}</span>` : ""], ["mood", "Mood", ""]]
         .map(([k, label, badge]) => `<button role="tab" class="tab${TAB === k ? " active" : ""}" data-tab="${k}" aria-selected="${TAB === k}">${label}${badge}</button>`).join("")}
     </nav>
 
@@ -620,6 +625,7 @@ function render() {
     </div>
 
     <div class="tabpanel" data-panel="jobsearch" ${TAB === "jobsearch" ? "" : "hidden"}>
+      ${offerCards()}
       ${jobStats()}
     ${sec("jobs", `Job applications${activeJobs().length ? `<span class="count">${activeJobs().length}</span>` : ""}`, "", `<div id="jobs"></div>`)}
     ${(D.appList || []).length ? sec("applied", `Applied<span class="count">${D.appList.length}</span>`, "", appliedList()) : ""}
@@ -635,7 +641,7 @@ function render() {
     <div class="tabpanel" data-panel="mood" ${TAB === "mood" ? "" : "hidden"}>${moodPanel()}</div>
     ${hiddenList().length ? `<div class="hiddenrow meta">Hidden: ${hiddenList().map(k => `<button class="linkbtn subtle" data-unhide="${k}">${SECTION_INFO[k] ? SECTION_INFO[k].name : k}</button>`).join(" ")}</div>` : ""}`;
 
-  renderClock(); renderWeather(); renderChatLinks(); renderShop(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes(); renderMailReview();
+  renderClock(); renderWeather(); renderChatLinks(); renderShop(); renderLeave(); renderGifts(); bindApplied(); renderMoodRow(); bindMeals(); renderReview(); renderOnThisDay(); renderSuggestion(); renderTodos(); renderCalendar(); renderJobs(); bindOffers(); renderRenewals(); renderBirthdays(); renderBills(); renderWeeks(start, end); renderReimb(); renderAccounts(needed); renderSetAside(); renderCategories(); renderTax(); renderInboxes(); renderMailReview();
   document.querySelectorAll("details.sec").forEach(d => {
     d.addEventListener("toggle", () => {
       if (d.open && !OPEN[d.dataset.key]) track("open section", d.dataset.key);
@@ -1319,11 +1325,74 @@ function bindApplied() {
 }
 
 /* Job applications */
-const JOB_STATUSES = ["Phone screen", "Interviewing", "Offer", "On hold", "Applied", "Unsuccessful", "Withdrawn"];
-const JOB_CLASS = { Applied: "note", "Phone screen": "amber", Interviewing: "amber", Offer: "good", "On hold": "optional", Unsuccessful: "acct-income", Rejected: "acct-income", Withdrawn: "optional" };
+const JOB_STATUSES = ["Phone screen", "Interviewing", "Offer", "On hold", "Applied", "Accepted", "Unsuccessful", "Withdrawn"];
+const JOB_CLASS = { Accepted: "good", Applied: "note", "Phone screen": "amber", Interviewing: "amber", Offer: "good", "On hold": "optional", Unsuccessful: "acct-income", Rejected: "acct-income", Withdrawn: "optional" };
 const ACTIVE = ["Applied", "Phone screen", "Interviewing", "Offer", "On hold"];
 const activeJobs = () => (D.jobs || []).filter(j => ACTIVE.includes(j.status));
 let showClosedJobs = false, editingJob = null;
+
+/* ---------- Offer: finalising a job offer ----------
+   A job with status "Offer" gets its own card above the rest, with a checklist of what's left.
+   Steps live in Settings: "offer|<job id>|steps" (comma separated) and "offer|<job id>|<step>" = "yes" when done.
+   "I got the job" (once every step is ticked) throws confetti, marks the job Accepted and hides the Jobs tab.
+   Bring the tab back from "Hidden: Jobs tab" at the bottom of the page. */
+const OFFER_STEPS = "Offer letter received, Reference and background checks, Contract signed, Start date confirmed, Notice given";
+const offerSteps = id => String((D.settings || {})["offer|" + id + "|steps"] || OFFER_STEPS).split(",").map(x => x.trim()).filter(Boolean);
+const offerDone = (id, st) => (D.settings || {})["offer|" + id + "|" + st] === "yes";
+function offerCards() {
+  const offers = (D.jobs || []).filter(j => j.status === "Offer");
+  return offers.map(j => {
+    const steps = offerSteps(j.id), done = steps.filter(st => offerDone(j.id, st)).length, all = steps.length && done === steps.length;
+    return `<section class="panel offercard" data-offer="${esc(j.id)}">
+      <div class="eyebrow">Offer</div>
+      <h2 style="margin:2px 0 2px">${esc(j.company || "")}</h2>
+      <div class="meta">${esc(j.role || "")}</div>
+      <div class="offerbar" aria-label="${done} of ${steps.length} done"><i style="width:${steps.length ? Math.round(done / steps.length * 100) : 0}%"></i></div>
+      <ul class="plain offersteps">${steps.map(st => `<li><input type="checkbox" class="check" id="of-${esc(j.id)}-${esc(st)}" data-ostep="${esc(st)}" ${offerDone(j.id, st) ? "checked" : ""}><label for="of-${esc(j.id)}-${esc(st)}" class="${offerDone(j.id, st) ? "muted" : ""}">${esc(st)}</label><button class="linkbtn subtle" data-orm="${esc(st)}" aria-label="Remove ${esc(st)}">×</button></li>`).join("")}</ul>
+      <form class="addrow" data-oadd><input placeholder="Add a step" aria-label="Add a step" autocomplete="off"><button type="submit">Add</button></form>
+      <div style="margin-top:12px">${all ? `<button class="primary gotjob" data-gotjob>I got the job! 🎉</button>` : `<span class="meta">${steps.length - done} to go before it's official.</span>`}</div>
+    </section>`;
+  }).join("");
+}
+function bindOffers() {
+  document.querySelectorAll("[data-offer]").forEach(card => {
+    const id = card.dataset.offer, j = (D.jobs || []).find(x => x.id === id);
+    card.querySelectorAll("[data-ostep]").forEach(c => c.onchange = () => setSettingLocal("offer|" + id + "|" + c.dataset.ostep, c.checked ? "yes" : ""));
+    card.querySelectorAll("[data-orm]").forEach(b => b.onclick = () => setSettingLocal("offer|" + id + "|steps", offerSteps(id).filter(x => x !== b.dataset.orm).join(", ")));
+    card.querySelector("[data-oadd]").onsubmit = e => {
+      e.preventDefault();
+      const v = e.target.querySelector("input").value.trim().replace(/,/g, " ");
+      if (v) setSettingLocal("offer|" + id + "|steps", [...offerSteps(id), v].join(", "));
+    };
+    const got = card.querySelector("[data-gotjob]");
+    if (got) got.onclick = () => {
+      confetti();
+      got.disabled = true; got.textContent = "Congratulations! 🎉";
+      setTimeout(() => {
+        if (j) { j.status = "Accepted"; call("updateJob", j.id, { ...j, status: "Accepted" }).catch(() => {}); }
+        setSettingLocal("jobs|hired", id + "|" + D.today);
+        TAB = "daily";
+        setSettingLocal("hidden-jobstab", "yes");
+        toast("Jobs tab hidden. Bring it back any time from the bottom of the page.");
+      }, 3500);
+    };
+  });
+}
+// Confetti: a short burst of coloured pieces drawn on a full-screen canvas, then removed.
+function confetti() {
+  const c = document.createElement("canvas"), ctx = c.getContext("2d"), dpr = window.devicePixelRatio || 1;
+  c.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9999";
+  c.width = innerWidth * dpr; c.height = innerHeight * dpr; ctx.scale(dpr, dpr);
+  document.body.appendChild(c);
+  const cols = ["#3a5838", "#d08a4a", "#e8c547", "#c96b6b", "#6b9bc9", "#a07cc5"];
+  const bits = Array.from({ length: 160 }, () => ({ x: innerWidth / 2 + (Math.random() - .5) * 80, y: innerHeight * .35, vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, w: 6 + Math.random() * 6, h: 4 + Math.random() * 6, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const start = performance.now();
+  (function tick(now) {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    bits.forEach(b => { b.vy += .35; b.vx *= .99; b.x += b.vx; b.y += b.vy; b.r += b.vr; ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.r); ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h); ctx.restore(); });
+    if (now - start < 3500) requestAnimationFrame(tick); else c.remove();
+  })(start);
+}
 
 function jobStats() {
   const jobs = D.jobs || [], today = parseIso(D.today);
@@ -1691,7 +1760,7 @@ const SECTION_INFO = {
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
   jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, moodgtd: { name: "Getting things done", days: 30 }, leave: { name: "Annual leave", days: 30 }, gifts: { name: "Christmas gifts", days: 14 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   mailreview: { name: "Inbox review", days: 7 }, tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
-  birthdays: { name: "Birthdays and anniversaries", days: 90 }, refs: { name: "Account and policy numbers", days: 180 }
+  birthdays: { name: "Birthdays and anniversaries", days: 90 }, jobstab: { name: "Jobs tab", days: 1e6 }, refs: { name: "Account and policy numbers", days: 180 }
 };
 const isHidden = k => !!(D.settings && D.settings["hidden-" + k]);
 const hiddenList = () => Object.keys(SECTION_INFO).filter(isHidden);
