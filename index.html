@@ -564,7 +564,7 @@ function render() {
         <button class="primary" type="submit">Add</button>
       </form>`)}
 
-    ${D.mail && Array.isArray(D.mail.waiting) ? sec("mailreview", `Inbox review${D.mail && D.mail.waiting && (D.mail.waiting.length + D.mail.needsYou.length) ? `<span class="count">${D.mail.waiting.length + D.mail.needsYou.length}</span>` : ""}`, `<span class="meta">contact.sarah.nz</span>`, `<div id="mailreview"></div>`) : ""}
+    ${D.mail && Array.isArray(D.mail.waiting) ? sec("mailreview", `Inbox review${D.mail && D.mail.waiting && (D.mail.waiting.length + D.mail.needsYou.length) ? `<span class="count">${D.mail.waiting.length + D.mail.needsYou.length}</span>` : ""}`, `<span class="meta">${D.mail && D.mail.checks && D.mail.checks.length ? "Checked " + mrWhen(D.mail.checks[0].at) : ""}</span>`, `<div id="mailreview"></div>`) : ""}
 
     ${giftSeason() ? sec("gifts", `Christmas gifts <span class="meta giftcount">${giftCount()}</span>`, "", `<div id="gifts"></div>`) : ""}
 
@@ -1911,9 +1911,10 @@ function applySync(res) {
 }
 
 /* ---------- Inbox review ----------
-   Claude checks contact.sarah.nz a few times a day and adds each new email to the Mail review tab
-   with a proposal. Here you accept it, say what you'd like instead, or ignore it; Claude carries
-   out your decisions on its next check. Lives in MailReview.gs on the server. */
+   Claude checks whichever Gmail account is connected three times a day and adds each new inbox
+   email to the Mail review tab with a proposal. Here you accept it, say what you'd like instead,
+   or ignore it; Claude carries out your decisions on its next check of that account.
+   Server side: src/MailReview.js in desire-path-script. */
 function loadMail() {
   call("getMailReview").then(m => { D.mail = m; render(); cacheData(); }).catch(() => {});
 }
@@ -1925,6 +1926,7 @@ function mrWhen(s) {
   if (m[4]) { const h = +m[4]; t = ` ${h % 12 || 12}:${m[5]}${h < 12 ? "am" : "pm"}`; }
   return `${+m[3]}/${+m[2]}${t}`;
 }
+const mrAcct = a => esc(String(a || "").replace(/@gmail\.com$/, "").replace(/^contactsarahnz$/, "contact.sarah.nz"));
 const mrProposal = x => esc(x.proposal) + (x.label ? `: ${esc(x.label)}` : "");
 const mrOpen = new Set(); // cards with the "Something else" box open
 function renderMailReview() {
@@ -1933,7 +1935,7 @@ function renderMailReview() {
   const M = D.mail;
   if (!M || !Array.isArray(M.waiting)) { box.innerHTML = `<div class="meta">Loading…</div>`; return; }
   const card = (x, needs) => `<div class="mrcard${needs ? " needs" : ""}" data-mr="${esc(x.id)}">
-      <div class="mrtop"><span class="mrfrom">${esc(x.from)}</span><span class="meta">${mrWhen(x.received)}</span></div>
+      <div class="mrtop"><span class="mrfrom">${esc(x.from)}</span><span class="meta">${mrAcct(x.account)} · ${mrWhen(x.received)}</span></div>
       <div class="mrsubj">${esc(x.subject) || "<span class=\"meta\">(no subject)</span>"}</div>
       ${needs
         ? `<div class="mrprop"><span class="chip manual">Needs you</span><span>${esc(x.note)}</span></div>`
@@ -1946,8 +1948,8 @@ function renderMailReview() {
   const parts = [];
   if (M.needsYou.length) parts.push(`<div class="mrlist">${M.needsYou.map(x => card(x, true)).join("")}</div>`);
   parts.push(M.waiting.length ? `<div class="mrlist">${M.waiting.map(x => card(x, false)).join("")}</div>` : `<div class="meta">Nothing waiting for you.</div>`);
-  if (M.decided.length) parts.push(`<div><div class="eyebrow">I'll do these on my next check</div>${M.decided.map(x => `<div class="mrdone"><span>${esc(x.subject || x.from)} <span class="meta">${decidedText(x)}</span></span><button class="linkbtn subtle" data-mr-undo="${esc(x.id)}">Undo</button></div>`).join("")}</div>`);
-  parts.push(`<div class="meta">${M.doneThisWeek ? `${M.doneThisWeek} done in the last 7 days. ` : ""}Checks run at 7:30am, 11:40am, 2:30pm and 5:20pm, or tap Inbox check above to run one now.</div>`);
+  if (M.decided.length) parts.push(`<div><div class="eyebrow">I'll do these on my next check of that account</div>${M.decided.map(x => `<div class="mrdone"><span>${esc(x.subject || x.from)} <span class="meta">${decidedText(x)} · ${mrAcct(x.account)}</span></span><button class="linkbtn subtle" data-mr-undo="${esc(x.id)}">Undo</button></div>`).join("")}</div>`);
+  parts.push(`<div class="meta">${M.doneThisWeek ? `${M.doneThisWeek} done in the last 7 days. ` : ""}Checks run at 7:30am, 11:40am and 5:20pm on whichever Gmail is connected, or tap Inbox check above to run one now.${(M.checks || []).length ? ` Last checked: ${M.checks.map(c => `${mrAcct(c.account)} ${mrWhen(c.at)}`).join(", ")}.` : ""}</div>`);
   box.innerHTML = parts.join("");
 
   const find = id => M.waiting.concat(M.needsYou).find(x => x.id === id);
