@@ -1913,7 +1913,9 @@ function applySync(res) {
 /* ---------- Inbox review ----------
    Claude checks whichever Gmail account is connected three times a day and adds each new inbox
    email to the Mail review tab with a proposal. Here you accept it, say what you'd like instead,
-   or ignore it; Claude carries out your decisions on its next check of that account.
+   or ignore it. sarah.areina decisions happen straight away (the script runs as that account);
+   other accounts wait for Claude's next check while that account is connected.
+   "Always do this" saves a Mail rules row so that sender is handled automatically.
    Server side: src/MailReview.js in desire-path-script. */
 function loadMail() {
   call("getMailReview").then(m => { D.mail = m; render(); cacheData(); }).catch(() => {});
@@ -1939,17 +1941,19 @@ function renderMailReview() {
       <div class="mrsubj">${esc(x.subject) || "<span class=\"meta\">(no subject)</span>"}</div>
       ${needs
         ? `<div class="mrprop"><span class="chip manual">Needs you</span><span>${esc(x.note)}</span></div>`
-        : `<div class="mrprop"><span class="chip note">${mrProposal(x)}</span>${x.reason ? `<span class="meta">${esc(x.reason)}</span>` : ""}</div>`}
+        : x.proposal
+          ? `<div class="mrprop"><span class="chip note">${mrProposal(x)}</span>${x.reason ? `<span class="meta">${esc(x.reason)}</span>` : ""}</div>`
+          : `<div class="mrprop"><span class="chip hu">No suggestion yet</span><span class="meta">Claude suggests one at the next check</span></div>`}
       ${mrOpen.has(x.id)
         ? `<form class="mrelse"><input placeholder="What would you like instead?" aria-label="What would you like instead" autocomplete="off"><button class="primary" type="submit">Send</button><button type="button" data-mr-cancel>Cancel</button></form>`
-        : `<div class="mrbtns">${needs ? "" : `<button class="primary" data-mr-act="Accept">Accept</button>`}<button data-mr-else>Something else</button><button data-mr-act="Ignore">Ignore</button>${x.link ? `<a class="linkbtn" href="${esc(x.link)}" target="_blank" rel="noopener">Open in Gmail</a>` : ""}</div>`}
+        : `<div class="mrbtns">${needs || !x.proposal ? "" : `<button class="primary" data-mr-act="Accept">Accept</button>${M.rulesOn ? `<button data-mr-rule title="Do this for every email from this sender">Always do this</button>` : ""}`}<button data-mr-else>Something else</button><button data-mr-act="Ignore">Ignore</button>${x.link ? `<a class="linkbtn" href="${esc(x.link)}" target="_blank" rel="noopener">Open in Gmail</a>` : ""}</div>`}
     </div>`;
   const decidedText = x => x.decision === "Something else" ? `“${esc(x.instruction)}”` : x.decision === "Accept" ? mrProposal(x) : "Ignore";
   const parts = [];
   if (M.needsYou.length) parts.push(`<div class="mrlist">${M.needsYou.map(x => card(x, true)).join("")}</div>`);
   parts.push(M.waiting.length ? `<div class="mrlist">${M.waiting.map(x => card(x, false)).join("")}</div>` : `<div class="meta">Nothing waiting for you.</div>`);
   if (M.decided.length) parts.push(`<div><div class="eyebrow">I'll do these on my next check of that account</div>${M.decided.map(x => `<div class="mrdone"><span>${esc(x.subject || x.from)} <span class="meta">${decidedText(x)} · ${mrAcct(x.account)}</span></span><button class="linkbtn subtle" data-mr-undo="${esc(x.id)}">Undo</button></div>`).join("")}</div>`);
-  parts.push(`<div class="meta">${M.doneThisWeek ? `${M.doneThisWeek} done in the last 7 days. ` : ""}Checks run at 7:30am, 11:40am and 5:20pm on whichever Gmail is connected, or tap Inbox check above to run one now.${(M.checks || []).length ? ` Last checked: ${M.checks.map(c => `${mrAcct(c.account)} ${mrWhen(c.at)}`).join(", ")}.` : ""}</div>`);
+  parts.push(`<div class="meta">${M.doneThisWeek ? `${M.doneThisWeek} done in the last 7 days. ` : ""}Checks run at 7:30am, 11:40am and 5:20pm on whichever Gmail is connected; sarah.areina is also checked every 15 minutes for free.${M.rules ? ` ${M.rules} rule${M.rules === 1 ? "" : "s"} (Mail rules tab).` : ""}${(M.checks || []).length ? ` Last checked: ${M.checks.map(c => `${mrAcct(c.account)} ${mrWhen(c.at)}`).join(", ")}.` : ""}</div>`);
   box.innerHTML = parts.join("");
 
   const find = id => M.waiting.concat(M.needsYou).find(x => x.id === id);
@@ -1957,6 +1961,8 @@ function renderMailReview() {
     const id = c.dataset.mr, x = find(id);
     if (!x) return;
     c.querySelectorAll("[data-mr-act]").forEach(b => b.onclick = () => mrDecide(x, b.dataset.mrAct, ""));
+    const rb = c.querySelector("[data-mr-rule]");
+    if (rb) rb.onclick = () => mrRule(x);
     const el = c.querySelector("[data-mr-else]");
     if (el) el.onclick = () => { mrOpen.add(id); renderMailReview(); const i = box.querySelector(`[data-mr="${CSS.escape(id)}"] input`); if (i) i.focus(); };
     const cancel = c.querySelector("[data-mr-cancel]");
@@ -1973,6 +1979,17 @@ function renderMailReview() {
     const x = M.decided.find(y => y.id === b.dataset.mrUndo);
     if (x) mrDecide(x, "", "");
   });
+}
+// "Always do this": saves a rule for this sender and accepts this email.
+function mrRule(x) {
+  const M = D.mail, before = JSON.stringify(M);
+  ["waiting", "needsYou"].forEach(k => { M[k] = M[k].filter(y => y.id !== x.id); });
+  M.decided.unshift(Object.assign({}, x, { decision: "Accept", instruction: "", status: "Decided" }));
+  render();
+  track("inbox review", "rule");
+  call("addMailRule", x.id)
+    .then(m => { D.mail = m; render(); cacheData(); toast("Rule saved for " + (x.sender || x.from)); })
+    .catch(err => { D.mail = JSON.parse(before); render(); toast("Couldn't save: " + (err && err.message ? err.message : err), true); });
 }
 // Moves the email on screen straight away, then saves; puts it back if saving fails.
 function mrDecide(x, decision, instruction) {
