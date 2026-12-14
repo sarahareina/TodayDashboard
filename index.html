@@ -1141,22 +1141,17 @@ function payoffProjection(owing) {
 
 // Always-visible credit card payoff bar: the filled part is what's owing, shrinking towards zero.
 /* ---------- Annual leave ----------
-   Settings rows: leave|balance (weeks, as entered), leave|asof (date entered), leave|accrual (weeks added on the 15th),
-   leave|retained (weeks work always holds back). Accruals on each 15th after the entered date are added automatically. */
+   Settings rows: leave|balance (weeks remaining, as entered), leave|asof (date entered), leave|perday (optional, weeks added a day),
+   leave|retained (weeks work always holds back). Leave accrues daily (4 weeks a year) from the entered date. */
 const LEAVE_DAYS_PER_WEEK = 5;
 function leaveSet() { return (D.settings || {})["leave|balance"] !== undefined && (D.settings || {})["leave|balance"] !== ""; }
 function leaveNum(k, dflt) { const v = parseFloat((D.settings || {})["leave|" + k]); return isNaN(v) ? dflt : v; }
-// Number of 15ths after `from` (exclusive) up to and including `to`.
-function fifteenthsBetween(from, to) {
-  let n = 0; const d = parseIso(from); d.setDate(15);
-  if (parseIso(from) >= d) d.setMonth(d.getMonth() + 1);
-  const end = parseIso(to);
-  while (d <= end) { n++; d.setMonth(d.getMonth() + 1); }
-  return n;
-}
+// Leave builds up a little every day: 4 weeks a year, so 4/365 weeks a day ("leave|perday" overrides).
+const leavePerDay = () => leaveNum("perday", 4 / 365);
 function leaveAt(date) {
   const asof = (D.settings || {})["leave|asof"] || D.today;
-  return leaveNum("balance", 0) + fifteenthsBetween(asof, date) * leaveNum("accrual", 4 / 12);
+  const days = Math.max(0, Math.round((parseIso(date) - parseIso(asof)) / 864e5));
+  return leaveNum("balance", 0) + days * leavePerDay();
 }
 const wk = v => (Math.round(v * 1000) / 1000).toFixed(3).replace(/0+$/, "").replace(/\.$/, "");
 const daysOf = v => Math.round(v * LEAVE_DAYS_PER_WEEK * 10) / 10;
@@ -1165,19 +1160,20 @@ function renderLeave() {
   const box = $("leave");
   if (!leaveSet()) { box.innerHTML = ""; return; }
   const kept = leaveNum("retained", 0.2), bal = leaveAt(D.today), usable = Math.max(0, bal - kept);
-  const next = []; const d = parseIso(D.today); if (d.getDate() >= 15) d.setMonth(d.getMonth() + 1); d.setDate(15);
-  for (let i = 0; i < 4; i++) { const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-15"; next.push(iso); d.setMonth(d.getMonth() + 1); }
+  // The 1st of each of the next four months.
+  const next = []; const d = parseIso(D.today); d.setDate(1);
+  for (let i = 0; i < 4; i++) { d.setMonth(d.getMonth() + 1); next.push(isoOf(d)); }
   const asof = (D.settings || {})["leave|asof"];
   box.innerHTML = `<div class="ccbar-top"><span class="eyebrow">Usable now</span><span><strong class="num">${daysOf(usable)} days</strong> <span class="meta">${wk(usable)} weeks</span></span></div>
     <div class="acct-grid availgrid" style="margin-top:8px">
       <span class="meta">Balance</span><span class="num">${wk(bal)} weeks (${daysOf(bal)} days)</span>
       <span class="meta">Held back by work</span><span class="num">${wk(kept)} weeks</span>
-      <span class="meta">Adds on the 15th</span><span class="num">${wk(leaveNum("accrual", 4 / 12))} weeks (${daysOf(leaveNum("accrual", 4 / 12))} days)</span>
+      <span class="meta">Builds up</span><span class="num">a little each day, about ${daysOf(leavePerDay() * 30.4)} days a month</span>
     </div>
     <div class="eyebrow" style="margin-top:12px">Usable after</div>
     <div class="acct-grid availgrid">${next.map(n => `<span class="meta">${parseIso(n).toLocaleDateString("en-NZ", { day: "numeric", month: "short", year: "numeric" })}</span><span class="num">${daysOf(Math.max(0, leaveAt(n) - kept))} days</span>`).join("")}</div>
     <div class="reimb-actions" style="margin-top:10px">${leaveEditing
-      ? `<input id="leaveInput" class="balinput num" inputmode="decimal" value="${wk(bal)}" aria-label="Leave balance in weeks"><span class="meta">weeks, as shown on your payslip or HR system</span>`
+      ? `<input id="leaveInput" class="balinput num" inputmode="decimal" value="${wk(bal)}" aria-label="Leave balance in weeks"><span class="meta">weeks remaining, as shown in your HR system</span>`
       : `<button class="linkbtn" id="leaveEdit">Update balance</button><span class="meta">Entered ${asof ? parseIso(asof).toLocaleDateString("en-NZ", { day: "numeric", month: "short" }) : ""}; days assume a 5-day week</span>`}</div>`;
   if ($("leaveEdit")) $("leaveEdit").onclick = () => { leaveEditing = true; renderLeave(); $("leaveInput").focus(); $("leaveInput").select(); };
   const inp = document.getElementById("leaveInput");
