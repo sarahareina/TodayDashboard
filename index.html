@@ -2091,13 +2091,13 @@ function renderChatLinks() {
 }
 
 /* ---------- Christmas gifts ----------
-   Shows 1 Nov to 26 Dec, and after that until every person is ticked Bought, Arrived and Given.
+   Shows 1 Nov to 26 Dec, and after that until every person is ticked Got it and Given.
    The list is the Settings row "christmas|list" (comma separated). Ticks are saved per gift year
-   as "gift|<year>|<name>" (bought), "gift-arrived|..." and "gift-given|...". The gift year runs
+   as "gift|<year>|<name>" (got it) and "gift-given|<year>|<name>". The gift year runs
    1 Nov to 31 Oct, so January birthdays keep last year's ticks and each November starts fresh. */
 const giftYear = () => { const y = +D.today.slice(0, 4); return String(+D.today.slice(5, 7) >= 11 ? y : y - 1); };
 function giftSeason() { const md = D.today.slice(5); return md >= "11-01" && md <= "12-26"; }
-const GIFT_STAGES = [["gift", "Bought"], ["gift-arrived", "Arrived"], ["gift-given", "Given"]];
+const GIFT_STAGES = [["gift", "Got it"], ["gift-given", "Given"]];
 const giftStageKey = (pre, n) => pre + "|" + giftYear() + "|" + n;
 const giftHas = (pre, n) => (D.settings || {})[giftStageKey(pre, n)] === "yes";
 const giftAllTicked = n => GIFT_STAGES.every(([pre]) => giftHas(pre, n));
