@@ -65,6 +65,7 @@ li.headsup{color:var(--muted)}
 .availgrid{grid-template-columns:1fr auto}
 .shoplist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .shoppanel{padding:16px 18px}
+.addrow.flatadd{display:flex;flex-wrap:wrap;gap:8px}.addrow.flatadd input{width:auto;min-width:0}.flatadd #flatItem{flex:1 1 100%}.flatadd #flatAmt{flex:0 0 80px}.flatadd #flatShop{flex:1 1 100px}
 .offercard{padding:16px 18px;margin-bottom:14px;border-color:var(--accent,#3a5838)}
 .offerbar{height:6px;background:var(--line);border-radius:3px;margin:12px 0 8px;overflow:hidden}.offerbar i{display:block;height:100%;background:#3a5838;border-radius:3px}
 .offersteps li{display:flex;align-items:center;gap:8px}.offersteps label{flex:1}
@@ -1055,15 +1056,30 @@ function renderReimb() {
       ${r.last === D.today ? "" : `<button class="primary" id="reimbToday">Reimbursed up to today</button>`}
       ${reimbEditing ? `<input id="reimbDate" type="date" value="${r.last}" aria-label="Last reimbursed date">` : `<button class="linkbtn" id="reimbChange">Change date</button>`}
     </div>
+    <form class="addrow flatadd" id="flatAdd" style="margin-top:12px">
+      <input id="flatItem" placeholder="Add something to claim" aria-label="What it was" autocomplete="off">
+      <input id="flatAmt" class="num" inputmode="decimal" placeholder="$" aria-label="Amount">
+      <input id="flatShop" placeholder="Shop (optional)" aria-label="Shop" autocomplete="off">
+      <button class="primary" type="submit">Add</button>
+    </form>
     ${check.length ? `<div class="eyebrow" style="margin-top:14px">Check these</div><ul class="plain flatlist">${check.map(checkRow).join("")}</ul>` : ""}
     ${recent.length ? `<div class="eyebrow" style="margin-top:14px">Invoices since last reimbursed</div>${recent.map(invBlock).join("")}` : ""}
     ${older.length ? `<div class="eyebrow" style="margin-top:14px">Already reimbursed</div>${older.map(invBlock).join("")}` : ""}
-    <div class="meta" style="margin-top:12px">Attach an invoice in Claude to add it here. Tap a tag to change it.</div>`;
+    <div class="meta" style="margin-top:12px">Add one-off items above, or attach an invoice in Claude. Tap a tag to change it.</div>`;
   const set = v => { const old = r.last; r.last = v; reimbEditing = false; render(); save("setReimbursed", [r.account, v], () => { r.last = old; }); };
   const setFlat = (id, v) => {
     const i = inv.find(x => x.id === id); if (!i) return;
     const old = i.flat; i.flat = v; cacheData(); render();
     save("setInvoiceFlat", [id, v], () => { i.flat = old; });
+  };
+  $("flatAdd").onsubmit = e => {
+    e.preventDefault();
+    const item = $("flatItem").value.trim(), amt = parseFloat($("flatAmt").value.replace(/[$,\s]/g, "")), shop = $("flatShop").value.trim();
+    if (!item || !(amt > 0)) { toast(item ? "Type the amount" : "Type what it was", true); return; }
+    const temp = { id: "tmp-" + Date.now(), date: D.today, shop: shop || "Other", invoice: "", item, qty: 1, amount: amt, flat: "Yes" };
+    D.invoices = [...(D.invoices || []), temp]; render(); toast(`Added ${item} (${money(amt)})`);
+    call("addFlatItem", item, amt, shop).then(r => { if (Array.isArray(r)) D.invoices = r; render(); cacheData(); })
+      .catch(err => { D.invoices = D.invoices.filter(x => x !== temp); render(); toast("Couldn't add: " + (err.message || err), true); });
   };
   if ($("reimbToday")) $("reimbToday").onclick = () => set(D.today);
   if ($("reimbChange")) $("reimbChange").onclick = () => { reimbEditing = true; renderReimb(); $("reimbDate").focus(); };
