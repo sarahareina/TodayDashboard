@@ -65,6 +65,7 @@ li.headsup{color:var(--muted)}
 .availgrid{grid-template-columns:1fr auto}
 .shoplist li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid rgba(60,50,30,.07)}
 .shoppanel{padding:16px 18px}
+.staples{background:var(--soft,#f3efe6);border-radius:12px;padding:10px 12px;margin-bottom:12px}.stapleRow{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:4px 0}.stapleRow .fa{display:flex;gap:8px;align-items:center}
 .addrow.flatadd{display:flex;flex-wrap:wrap;gap:8px}.addrow.flatadd input{width:auto;min-width:0}.flatadd #flatItem{flex:1 1 100%}.flatadd #flatAmt{flex:0 0 80px}.flatadd #flatShop{flex:1 1 100px}
 .offercard{padding:16px 18px;margin-bottom:14px;border-color:var(--accent,#3a5838)}
 .offerbar{height:6px;background:var(--line);border-radius:3px;margin:12px 0 8px;overflow:hidden}.offerbar i{display:block;height:100%;background:#3a5838;border-radius:3px}
@@ -1886,7 +1887,7 @@ function renderShopList(cfg) {
   if (!box) return;
   const k = cfg.box, list = shopList(cfg.list), todo = list.filter(s => !s.done), got = list.filter(s => s.done);
   const row = s => `<li><input type="checkbox" class="check" id="${k}-${esc(s.id)}" data-shopid="${esc(s.id)}" ${s.done ? "checked" : ""}><label for="${k}-${esc(s.id)}" class="${s.done ? "muted" : ""}" style="${s.done ? "text-decoration:line-through" : ""}">${esc(s.item)}</label></li>`;
-  box.innerHTML = `<form class="addrow" data-add="${k}"><input placeholder="Add an item" aria-label="Add to ${cfg.list}" autocomplete="off"><button class="primary" type="submit">Add</button></form>
+  box.innerHTML = `${cfg.list === "Food shop" ? staplesHtml() : ""}<form class="addrow" data-add="${k}"><input placeholder="Add an item" aria-label="Add to ${cfg.list}" autocomplete="off"><button class="primary" type="submit">Add</button></form>
     ${todo.length ? `<ul class="plain shoplist">${todo.map(row).join("")}</ul>` : `<div class="meta" style="margin:10px 0">Nothing on the list.</div>`}
     ${got.length ? `<div class="eyebrow" style="margin-top:12px">${cfg.got}</div><ul class="plain shoplist">${got.map(row).join("")}</ul><button class="linkbtn subtle" data-clear="${k}">Clear ticked</button>` : ""}
     <div class="meta" style="margin-top:12px">Tip: a Google Task starting ${cfg.tip} lands here.</div>`;
@@ -1899,8 +1900,16 @@ function renderShopList(cfg) {
   };
   box.querySelectorAll("[data-shopid]").forEach(c => c.onchange = () => {
     const s = list.find(x => x.id === c.dataset.shopid); if (!s) return;
-    s.done = c.checked; cacheData(); render();
+    s.done = c.checked; cacheData();
+    // Ticking the last Food shop item = shop done: bring up the flat basics to check.
+    if (cfg.list === "Food shop" && s.done && !shopList("Food shop").some(x => !x.done) && staplesRound() !== D.today) { setSettingLocal("staples|round", D.today); toast("Shop done! Check the flat basics."); }
+    render();
     save("setShopDone", [s.id, s.done], () => { s.done = !s.done; });
+  });
+  box.querySelectorAll("[data-staple]").forEach(b => b.onclick = () => {
+    const item = b.dataset.staple;
+    if (b.dataset.need) addShopLocal(item, "Food shop");
+    setSettingLocal("staples|done|" + item, staplesRound());
   });
   const clr = box.querySelector("[data-clear]");
   if (clr) clr.onclick = () => {
@@ -1908,6 +1917,20 @@ function renderShopList(cfg) {
     call("clearShopDone", cfg.list).then(s => { if (Array.isArray(s)) D.shop = s; render(); cacheData(); }).catch(err => { D.shop = keep; render(); toast("Couldn't clear: " + (err.message || err), true); });
   };
 }
+/* Flat basics: once every Food shop item is ticked, these come up to check.
+   "Need it" adds it to the Food shop list, "Got enough" clears it. List: Settings "staples|list" (comma separated). */
+const DEFAULT_STAPLES = "Paper towels, Toilet paper, Cleaning wipes, Dishwashing liquid, Dishwasher powder, Hand soap";
+const staplesRound = () => (D.settings || {})["staples|round"] || "";
+const staplesList = () => String((D.settings || {})["staples|list"] || DEFAULT_STAPLES).split(",").map(x => x.trim()).filter(Boolean);
+function staplesHtml() {
+  const round = staplesRound();
+  if (!round) return "";
+  const left = staplesList().filter(i => (D.settings || {})["staples|done|" + i] !== round);
+  if (!left.length) return "";
+  return `<div class="staples"><div class="eyebrow">Check the flat basics</div>
+    <ul class="plain">${left.map(i => `<li class="stapleRow"><span>${esc(i)}</span><span class="fa"><button class="gobtn daytog" data-staple="${esc(i)}" data-need="1">Need it</button><button class="linkbtn subtle" data-staple="${esc(i)}">Got enough</button></span></li>`).join("")}</ul></div>`;
+}
+
 // Works out the list from a "Food shop ..." or "Chemist ..." prefix, otherwise uses the list it was added on.
 function addShopLocal(text, list) {
   let item = text;
