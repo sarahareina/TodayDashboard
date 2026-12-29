@@ -71,7 +71,7 @@ li.headsup{color:var(--muted)}
 .offerbar{height:6px;background:var(--line);border-radius:3px;margin:12px 0 8px;overflow:hidden}.offerbar i{display:block;height:100%;background:#3a5838;border-radius:3px}
 .offersteps li{display:flex;align-items:center;gap:8px}.offersteps label{flex:1}
 .gotjob{font-size:1rem;padding:10px 16px}
-.feelchips{display:flex;flex-wrap:wrap;gap:6px}
+.feelchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.feellevels{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;padding:4px 8px;border-radius:12px;background:var(--soft,#f3efe6)}
 .mealadd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mealadd input[type=text],.mealadd #mealName{flex:1;min-width:140px}
 .ovenpick{display:flex;align-items:center;gap:4px;white-space:nowrap}
@@ -2291,11 +2291,15 @@ function renderMoodRow() {
 /* Stronger feelings: occasional, on top of the mood baseline. Tucked behind "Something stronger?" until used today.
    The list is the Settings row "emotions|list" (comma separated). Saved in the Day log as "Feeling: <name>". */
 const FEEL_PREFIX = "Feeling: ";
-const DEFAULT_FEELINGS = "Emotional, Anxious, Overwhelmed, Frustrated, Angry, Sad, Really happy, Excited, Proud";
-let feelOpen = false;
+const DEFAULT_FEELINGS = "Emotional, Anxious, Overwhelmed, Frustrated, Angry, Sad, Really happy, Excited, Proud, Anxiety attack, Panic attack";
+// Attacks ask how strong first, and are saved as "Feeling: Panic attack · Strong".
+const FEEL_LEVELS = ["Mild", "Medium", "Strong"];
+const askLevel = f => /attack$/i.test(f);
+let feelOpen = false, feelPick = null;
 const feelingList = () => String((D.settings || {})["emotions|list"] || DEFAULT_FEELINGS).split(",").map(x => x.trim()).filter(Boolean);
-const feltOn = (date, f) => (D.dayLog || []).some(x => x.date === date && x.item === FEEL_PREFIX + f);
-const feelingsLog = () => (D.dayLog || []).filter(x => x.item.startsWith(FEEL_PREFIX)).map(x => ({ date: x.date, name: x.item.slice(FEEL_PREFIX.length) }));
+const feltItem = (date, f) => { const x = (D.dayLog || []).find(x => x.date === date && (x.item === FEEL_PREFIX + f || x.item.startsWith(FEEL_PREFIX + f + " · "))); return x ? x.item : null; };
+const feltOn = (date, f) => !!feltItem(date, f);
+const feelingsLog = () => (D.dayLog || []).filter(x => x.item.startsWith(FEEL_PREFIX)).map(x => { const [name, level] = x.item.slice(FEEL_PREFIX.length).split(" · "); return { date: x.date, name, level: level || "" }; });
 function renderFeelings(row) {
   if (!row) return;
   const date = D.today, list = feelingList(), today = list.filter(f => feltOn(date, f));
@@ -2304,21 +2308,33 @@ function renderFeelings(row) {
   if (!feelOpen && !today.length) {
     div.innerHTML = `<button class="linkbtn subtle" id="feelOpen">Something stronger?</button>`;
   } else {
-    div.innerHTML = `<span class="moodq">Feeling</span><div class="feelchips">${list.map(f => { const on = feltOn(date, f); return `<button class="gobtn daytog${on ? " on" : ""}" data-feel="${esc(f)}" aria-pressed="${on}">${esc(f)}</button>`; }).join("")}</div>`;
+    const chip = f => {
+      const item = feltItem(date, f), on = !!item, label = on ? item.slice(FEEL_PREFIX.length) : f;
+      const chipHtml = `<button class="gobtn daytog${on || feelPick === f ? " on" : ""}" data-feel="${esc(f)}" aria-pressed="${on}">${esc(label)}</button>`;
+      if (feelPick !== f || on) return chipHtml;
+      return chipHtml + `<span class="feellevels"><span class="meta">How strong?</span>${FEEL_LEVELS.map(l => `<button class="gobtn daytog" data-level="${l}">${l}</button>`).join("")}</span>`;
+    };
+    div.innerHTML = `<span class="moodq">Feeling</span><div class="feelchips">${list.map(chip).join("")}</div>`;
   }
   const check = row.querySelector(".daycheck");
   row.insertBefore(div, check || null);
   if ($("feelOpen")) $("feelOpen").onclick = () => { feelOpen = true; renderMoodRow(); };
-  div.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => {
-    const item = FEEL_PREFIX + b.dataset.feel, on = !feltOn(date, b.dataset.feel);
+  const setItem = (item, on) => {
     D.dayLog = D.dayLog || [];
     if (on) D.dayLog.push({ date, item }); else D.dayLog = D.dayLog.filter(x => !(x.date === date && x.item === item));
-    feelOpen = true; renderMoodRow(); cacheData();
+    feelOpen = true; feelPick = null; renderMoodRow(); cacheData();
     if (TAB === "mood") render();
     save("setDayItem", [date, item, on], () => {
       if (on) D.dayLog = D.dayLog.filter(x => !(x.date === date && x.item === item)); else D.dayLog.push({ date, item });
     });
+  };
+  div.querySelectorAll("[data-feel]").forEach(b => b.onclick = () => {
+    const f = b.dataset.feel, item = feltItem(date, f);
+    if (item) return setItem(item, false);
+    if (askLevel(f)) { feelPick = feelPick === f ? null : f; feelOpen = true; renderMoodRow(); return; }
+    setItem(FEEL_PREFIX + f, true);
   });
+  div.querySelectorAll("[data-level]").forEach(b => b.onclick = () => { if (feelPick) setItem(FEEL_PREFIX + feelPick + " · " + b.dataset.level, true); });
 }
 
 /* Sleep: asked until both are logged for the night, then hidden until 5am the next day. */
@@ -2417,10 +2433,10 @@ function moodColour(v) { return moodLevel(v).colour; }
 function feelingsHtml() {
   const from = plusDays(D.today, -29), list = feelingsLog().filter(x => x.date >= from);
   if (!list.length) return "";
-  const by = {}; list.forEach(x => { (by[x.name] = by[x.name] || []).push(x.date); });
+  const by = {}; list.forEach(x => { (by[x.name] = by[x.name] || []).push(x); });
   const names = Object.keys(by).sort((a, b) => by[b].length - by[a].length);
-  const fmt = iso => parseIso(iso).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" });
-  return sec("moodfeel", "Stronger feelings", "", `<ul class="plain">${names.map(n => `<li style="padding:4px 0"><strong>${esc(n)}</strong> <span class="meta">${by[n].length} day${by[n].length === 1 ? "" : "s"}: ${by[n].sort().reverse().map(fmt).join(", ")}</span></li>`).join("")}</ul><div class="meta" style="margin-top:6px">Last 30 days.</div>`);
+  const fmt = x => parseIso(x.date).toLocaleDateString("en-NZ", { weekday: "short", day: "numeric", month: "short" }) + (x.level ? " (" + x.level.toLowerCase() + ")" : "");
+  return sec("moodfeel", "Stronger feelings", "", `<ul class="plain">${names.map(n => `<li style="padding:4px 0"><strong>${esc(n)}</strong> <span class="meta">${by[n].length} day${by[n].length === 1 ? "" : "s"}: ${by[n].sort((a, b) => b.date.localeCompare(a.date)).map(fmt).join(", ")}</span></li>`).join("")}</ul><div class="meta" style="margin-top:6px">Last 30 days.</div>`);
 }
 function moodPanel() {
   const all = moodList(), en = energyList();
