@@ -575,6 +575,18 @@ html,body{background:#202627}
 .rbefore .rbi{display:flex;justify-content:space-between;gap:10px}
 .rbefore .rbi span{color:#8d877f;white-space:nowrap}
 .revnext{margin-top:10px;font-size:13px;align-items:center}
+/* categories */
+.catnow{margin:-6px 0 0}
+.seg2{display:flex;background:#efe9e1;border-radius:99px;padding:4px;gap:4px}
+.seg2 button{flex:1;border:0;background:none;border-radius:99px;min-height:40px;font:inherit;font-size:14px;font-weight:600;color:#6b6158;cursor:pointer}
+.seg2 button.on{background:#fff;color:#1d1712;box-shadow:0 2px 6px rgba(0,0,0,.1)}
+.catlist{display:flex;flex-direction:column;gap:8px}
+.catrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid #e3ddd4;background:#fff;border-radius:14px;padding:12px 16px;min-height:52px;font:inherit;font-size:15px;color:#1d1712;cursor:pointer;text-align:left}
+.catrow.on{border-color:#1d1712;box-shadow:inset 0 0 0 1px #1d1712;font-weight:600}
+.catmix{display:flex;flex-direction:column;gap:8px;border:1px solid #e3ddd4;background:#fff;border-radius:14px;padding:12px 14px}
+.catmix .cmh{display:flex;justify-content:space-between;align-items:center}
+.catmix .chips{gap:6px}
+.catmix .chip{min-height:36px;padding:0 12px;font-size:13px}
 </style>
 
 <div class="demo">
@@ -690,10 +702,22 @@ function reveals(p){
   const o=other(p);
   return S.qs.map(q=>({q,oa:latest(q.id,o),ma:latest(q.id,p)})).filter(x=>x.oa&&x.ma&&x.oa.respondsTo===x.ma.id&&!S.seen[p].includes(x.oa.id)).sort((a,b)=>b.oa.ts-a.oa.ts);
 }
+const LEVELS=[["none","None",0],["some","Some",1],["lots","Lots",2.5],["most","Most",5]];
+const catList=()=>{const c={};S.qs.forEach(q=>{if(!q.tut&&!q.del&&!hid("Together",q.id))c[q.cat]=(c[q.cat]||0)+1});return BCATS.filter(x=>x!=="All"&&c[x]).concat(Object.keys(c).filter(x=>!BCATS.includes(x))).map(x=>[x,c[x]])};
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+// In person deck for the chosen category, or a weighted mix of categories.
+function catDeck(){const m=S.catMode,pool=S.qs.filter(q=>!hid("Together",q.id));
+  if(m.type==="one")return shuf(pool.filter(q=>q.cat===m.cat).map(q=>q.id));
+  const W={};LEVELS.forEach(([k,,w])=>W[k]=w);const g={};pool.forEach(q=>{const w=W[(m.w||{})[q.cat]||"some"];if(w>0)(g[q.cat]=g[q.cat]||[]).push(q.id)});
+  Object.values(g).forEach(shuf);const out=[];
+  for(;;){const live=Object.keys(g).filter(c=>g[c].length);if(!live.length)break;const ws=live.map(c=>W[(m.w||{})[c]||"some"]),tot=ws.reduce((a,b)=>a+b,0);
+    let r=Math.random()*tot,i=0;while(r>ws[i]){r-=ws[i];i++}out.push(g[live[i]].pop())}
+  return out}
 function nextDeck(p){
   let d=S.decks[p];
   const ok=id=>{const q=Q(id);return q&&!hid(p,id)};
   d=d.filter(ok);
+  if(!d.length&&p==="Together"&&S.catMode){d=catDeck()}
   if(!d.length){d=S.qs.filter(q=>!hid(p,q.id)).map(q=>q.id);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
     if(!(S.dealt&&S.dealt[p])){S.dealt=Object.assign({},S.dealt,{[p]:true});const sil=d.filter(id=>{const q=Q(id);return q&&q.cat==="Silly"}).slice(0,15);d=sil.concat(d.filter(id=>!sil.includes(id)))}}
   S.decks[p]=d;return d[0];
@@ -745,6 +769,7 @@ const I={
  info:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.6" r=".9" fill="currentColor" stroke="none"/></svg>',
  gear:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
  eye:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+ cats:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
  stats:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>'
 };
 const backBtn=(to="home")=>`<button class="back" data-go="${to}" aria-label="Back">${I.back}</button>`;
@@ -769,7 +794,7 @@ function vWait(w){const q=Q(w.qid),o=other(S.me);
   return`<div class="scr">${homeTop()}<div class="stage"><div class="ghostcard"></div><div class="qcard deck waitcard" role="status"><div class="hg" aria-hidden="true">${I.hour}</div><h1 style="font-size:${Math.min(fs(q?q.q:""),24)}px">${esc(q?q.q:"")}</h1><p>Come back later to see what ${o} said.</p></div></div></div>`+nav();
 }
 const flipBtn=q=>{const l=(q.ip||"each")==="together"?"Answer separately instead":"Answer together instead";return`<button class="ib" data-act="flipIp" aria-label="${l}" title="${l}" style="opacity:.6"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-7M12 14 6 6M12 14l6-8M6 6v4M6 6h4M18 6v4M18 6h-4"/></svg></button>`};
-const menuBtn=()=>`<div class="mwrap"><button class="brand menubtn" data-act="menu" aria-expanded="${!!S.menu}" aria-haspopup="true" aria-label="OUR menu"><img class="lg dk" src="logo.svg" alt=""><img class="lg lt" src="logo-light.svg" alt="">${reveals(S.me).length?'<span class="uline" aria-label="New answers"></span>':""}</button>${S.menu?`<div class="menu" role="menu">${[["home","Home",I.home],["history","History",I.clock],["stats","Stats",I.stats],["add","Add a question",I.plus],["settings","Settings",I.gear]].map(([v,l,i])=>`<button role="menuitem" data-go="${v}" class="${S.view===v?"on":""}">${i}${l}</button>`).join("")}</div>`:""}</div>`;
+const menuBtn=()=>`<div class="mwrap"><button class="brand menubtn" data-act="menu" aria-expanded="${!!S.menu}" aria-haspopup="true" aria-label="OUR menu"><img class="lg dk" src="logo.svg" alt=""><img class="lg lt" src="logo-light.svg" alt="">${reveals(S.me).length?'<span class="uline" aria-label="New answers"></span>':""}</button>${S.menu?`<div class="menu" role="menu">${[["home","Home",I.home],["history","History",I.clock],["stats","Stats",I.stats],["add","Add a question",I.plus]].concat(S.mode==="person"?[["cats","Categories",I.cats]]:[]).concat([["settings","Settings",I.gear]]).map(([v,l,i])=>`<button role="menuitem" data-go="${v}" class="${S.view===v?"on":""}">${i}${l}</button>`).join("")}${S.mode==="person"&&S.catMode?`<button role="menuitem" data-act="catReset">${I.skip}Reset to default</button>`:""}</div>`:""}</div>`;
 const menuTop=()=>`<div class="top">${menuBtn()}</div>`;
 const homeTop=()=>`<div class="top">${menuBtn()}${S.swing?`<div class="modepop" role="status">${S.mode==="person"?"In person":"Remote"}</div>`:""}${modeSeg()}</div>`;
 function inputFor(q,d,key){
@@ -962,7 +987,16 @@ function vBank(){
   <div><label class="l" for="bc">Category</label><select id="bc" data-bcat="1">${BCATS.map(c=>`<option ${(S.bcat||"All")===c?"selected":""}>${esc(c)}</option>`).join("")}</select></div>
   <div id="blist" class="blist">${bankRows()}</div></div>`;
 }
-const VIEWS={settings:vSettings,bank:vBank,home:vHome,card:vCard,comment:vComment,reveal:vReveal,person:vPerson,history:vHistory,histDetail:vHistDetail,stats:vStats,add:vAdd};
+function vCats(){
+  const m=S.catMode,tab=S.catTab||(m&&m.type==="mix"?"mix":"one"),L=catList();
+  const now=!m?"All categories, shuffled (default)":m.type==="one"?"Only "+m.cat:"Your custom mix";
+  const w=S.catDraft||(m&&m.type==="mix"?{...m.w}:{});
+  const body=tab==="one"?`<div class="catlist">${L.map(([c,n])=>`<button class="catrow${m&&m.type==="one"&&m.cat===c?" on":""}" data-catone="${esc(c)}"><span>${esc(c)}</span><span class="small">${n}</span></button>`).join("")}</div>`
+   :`<div class="catlist">${L.map(([c,n])=>`<div class="catmix"><div class="cmh"><b>${esc(c)}</b><span class="small">${n}</span></div><div class="chips">${LEVELS.map(([k,l])=>`<button class="chip ${(w[c]||"some")===k?"on":""}" data-catlvl="${k}" data-cat="${esc(c)}">${l}</button>`).join("")}</div></div>`).join("")}</div><button class="btn" data-act="catSave">Save</button>`;
+  return`<div class="scr"><h1>Categories</h1><p class="small catnow">In person: ${esc(now)}</p>
+  <div class="seg2">${[["one","All from one"],["mix","Custom mix"]].map(([k,l])=>`<button class="${tab===k?"on":""}" data-cattab="${k}">${l}</button>`).join("")}</div>${body}</div>`+nav();
+}
+const VIEWS={cats:vCats,settings:vSettings,bank:vBank,home:vHome,card:vCard,comment:vComment,reveal:vReveal,person:vPerson,history:vHistory,histDetail:vHistDetail,stats:vStats,add:vAdd};
 // ---------- Intro (placeholder words: Sarah to supply the final copy) ----------
 const INTRO={welcome:"Welcome to an experience tailored just for you.",list:["Discover","Laugh","Together","Curiosity"],
  words:["Silly","Secrets","Snacks","Memories","Dreams","Questions","Giggles","Stories","Spicy","Adventures","Us","Late nights","Inside jokes","Road trips","Kisses","Debates","Guesses","Honesty","Weird","Wonder","Cosy","Bold","Nostalgia","Plans","Firsts","Surprises","Play","Banter","Cuddles","Truths","Ridiculous","Sweet","Brave","Home","Chaos","Joy"]};
@@ -1020,7 +1054,7 @@ function render(){
   document.querySelectorAll("#who button").forEach(b=>b.classList.toggle("on",b.dataset.me===S.me));
   if(["card","comment","reveal","histDetail"].includes(S.view)&&!(S.cur&&Q(S.cur.qid)))S.view="home";
   $("#app").innerHTML=(VIEWS[S.view]||vHome)();
-  if(["history","histDetail","stats","add","settings","bank"].includes(S.view)){const sc=$("#app .scr");if(sc){sc.classList.add("sheet");if(S.view!=="bank")sc.insertAdjacentHTML("afterbegin",menuTop())}}
+  if(["history","histDetail","stats","add","settings","bank","cats"].includes(S.view)){const sc=$("#app .scr");if(sc){sc.classList.add("sheet");if(S.view!=="bank")sc.insertAdjacentHTML("afterbegin",menuTop())}}
   {const card=$("#sw")||$(".waitcard"),key=card?S.mode+"|"+(S.cur&&S.cur.qid)+"|"+(card.id||"w"):null;
    if(card&&S.view==="home"&&lastKey!==null&&key!==lastKey&&!card.classList.contains("flipin")){card.classList.add(S.cur&&S.cur.qid==="T00"?"":"comein");const g=$(".ghostcard");if(g)g.classList.add("comein")}lastKey=key}
   document.querySelectorAll("#app .swipe,#app .qcard.deck").forEach(el=>{if(!el.querySelector(".stitch"))el.insertAdjacentHTML("beforeend",'<svg class="stitch" aria-hidden="true"><rect rx="20" ry="20"/></svg>')});
@@ -1077,12 +1111,15 @@ document.addEventListener("click",e=>{
   if(["skip","later","hide","pSkip","pHide","demoNext"].includes(ds.act)&&!ds.go2){const el=$("#sw")||$(".waitcard");if(el&&!matchMedia("(prefers-reduced-motion: reduce)").matches){el.classList.add("leaving");ds.go2="1";setTimeout(()=>b.click(),240);return}}
   if(ds.me){S.me=ds.me;S.mode="remote";S.cur=null;S.draft={};go("home");return}
   if(b.id==="reset"){try{localStorage.removeItem("our-gift-v2")}catch(_){}S=seed();render();toast("Demo reset");return}
-  if(ds.go){S.menu=false;if(ds.go==="add")S.draft={};go(ds.go);return}
+  if(ds.go){S.menu=false;S.catDraft=null;if(ds.go==="add")S.draft={};go(ds.go);return}
   if(ds.reveal){S.cur={qid:ds.reveal,from:null,done:true};const oa=latest(ds.reveal,other(S.me));if(oa&&!S.seen[S.me].includes(oa.id))S.seen[S.me].push(oa.id);go("reveal");return}
   if(ds.hist){const oa=latest(ds.hist,other(S.me));S.cur={qid:ds.hist,from:null,done:true};if(reveals(S.me).some(x=>x.q.id===ds.hist)){S.seen[S.me].push(oa.id);go("reveal")}else go("histDetail");return}
   if(ds.bedit){const q=Q(ds.bedit);S.bedit={id:q.id,text:q.q,mode:"fix"};S.bdel=null;render();const t=$("#bt");if(t)t.scrollIntoView({block:"center"});return}
   if(ds.bdel){S.bdel=ds.bdel;S.bedit=null;render();return}
   if(ds.bmode){S.bedit.mode=ds.bmode;render();return}
+  if(ds.cattab){S.catTab=ds.cattab;render();return}
+  if(ds.catone){S.catMode={type:"one",cat:ds.catone};S.catDraft=null;S.decks.Together=[];S.cur=null;toast("Only "+ds.catone+" questions now");go("home");return}
+  if(ds.catlvl){const w=S.catDraft||(S.catMode&&S.catMode.type==="mix"?{...S.catMode.w}:{});w[ds.cat]=ds.catlvl;S.catDraft=w;render();return}
   if(ds.ppick){S.draft["v_"+ds.ppick]=ds.val;save();render();const id=S.cur.qid;clearTimeout(window.__auto);
     if(S.draft.v_Sarah&&S.draft.v_Alistair&&!S.draft.cm&&!S.tut)window.__auto=setTimeout(()=>{const d=S.draft;if(S.mode==="person"&&S.cur&&S.cur.qid===id&&!d.cm&&d.v_Sarah&&d.v_Alistair)savePicks()},1100);return}
   if(ds.pick){S.draft[ds.pick]=ds.val;render();save();return}
@@ -1093,6 +1130,9 @@ document.addEventListener("click",e=>{
   if(act==="pCm"){const q=Q(S.cur.qid),each=isSw(q)&&(q.ip||"each")==="each";clearTimeout(window.__auto);
     S.draft.cm=!S.draft.cm;save();render();return}
   if(act==="rUndo"){S.draft={};save();render();return}
+  if(act==="catSave"){const w=S.catDraft||(S.catMode&&S.catMode.type==="mix"?S.catMode.w:{});if(!catList().some(([c])=>(w[c]||"some")!=="none")){toast("Pick at least one category");return}
+    S.catMode={type:"mix",w:{...w}};S.catDraft=null;S.decks.Together=[];S.cur=null;toast("Mix saved");go("home");return}
+  if(act==="catReset"){S.catMode=null;S.catDraft=null;S.decks.Together=[];S.cur=null;S.menu=false;toast("Back to all categories");go("home");return}
   if(act==="menu"){if(S.tut&&!tutOn("t8","t8m")){toast("Hang on, the tutorial will get to that");return}S.menu=!S.menu;
     if(tutOn("t8")&&S.menu)S.tut.step="t8m";else if(tutOn("t8m")&&!S.menu)S.tut.step="t8";save();render();return}
   if(act==="coachOk"){
