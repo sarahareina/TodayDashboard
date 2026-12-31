@@ -509,8 +509,8 @@ textarea:focus,input:focus,select:focus{border-color:var(--cu)}
 #phone.spot-card .stage{position:relative;z-index:45}
 .welsmall{font-size:15px;color:#ece4d8;font-weight:600}
 /* v20: new backgrounds + logo */
-:root:not(.wood) .phone{background:url("person-bg3.jpg") center/cover no-repeat,#9a9a98}
-.wood .phone{background:url("remote-bg3.jpg") center/cover no-repeat,#1f3d3c}
+:root:not(.wood) .phone{background:url("remote-bg3.jpg") center/cover no-repeat,#9a9a98}
+.wood .phone{background:url("person-bg3.jpg") center/cover no-repeat,#1f3d3c}
 .menubtn .lg{height:24px;width:auto;display:block}
 .menubtn .lt{display:none}.wood .menubtn .lt{display:block}.wood .menubtn .dk{display:none}
 #phone.spot-menu .menubtn .lt{display:none}#phone.spot-menu .menubtn .dk{display:block}
@@ -559,6 +559,13 @@ textarea:focus,input:focus,select:focus{border-color:var(--cu)}
 .gatebox .g1{font-size:18px;font-weight:600;margin:0}.gatebox .g2{font-size:14px;color:#b9b2a8;margin:0;line-height:1.45}
 .gatebox .btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
 .menu .mlink{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:46px;font-size:15px;color:#1d1712;text-decoration:none;border-radius:10px;border-top:1px solid #ece6dd;margin-top:4px}
+/* v26 */
+html,body{background:#202627}
+@media(max-width:480px){.phone{height:100dvh}}
+:root:not(.wood) .iconrow .ib{color:rgba(243,239,232,.75)}
+.wood .iconrow .ib{color:rgba(35,28,22,.55)}
+#phone.spot-icons .iconrow .ib{color:#1d1712!important}
+.coach.mid::after{display:none}
 </style>
 
 <div class="demo">
@@ -704,7 +711,7 @@ function record(value,comment,extra={}){
 }
 function afterSave(a){
   if(a.respondsTo){const oa=S.A.find(x=>x.id===a.respondsTo);if(oa&&!S.seen[S.me].includes(oa.id))S.seen[S.me].push(oa.id);go("reveal")}
-  else{toast("Saved");nextCard()}
+  else{nextCard()}
 }
 function go(v){S.view=v;save();render()}
 function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove("show"),1800)}
@@ -740,7 +747,9 @@ const fmtVal=(q,a)=>q.type==="Action"?(a.comment||"Done"):q.type==="Scale 1-10"?
 function waitingOn(p){const m=S.A.filter(a=>a.who===p&&a.mode==="remote"&&!a.respondsTo).sort((a,b)=>b.ts-a.ts)[0];if(!m||S.A.some(x=>x.respondsTo===m.id))return null;return m}
 function vHome(){
   if(S.mode==="person")return vPerson();
-  if(tutOn("t5","t6")){if(!S.cur||S.cur.qid!=="T02"||S.cur.done){S.cur={qid:"T02",from:null};S.draft={}}return vCard(true)}
+  if(tutOn("t5"))return`<div class="scr">${homeTop()}<div class="stage"></div></div>`;
+  if(tutOn("t6")){if(!S.cur||S.cur.qid!=="T02"||S.cur.done){S.cur={qid:"T02",from:null};S.draft={}}return vCard(true)}
+  if(tutOn("t7")){const w=waitingOn(S.me);if(w)return vWait(w)}
   const c=S.cur,inProg=c&&!c.done&&Q(c.qid);
   if(!inProg&&!queue(S.me).length){const w=waitingOn(S.me);if(w)return vWait(w)}
   ensureCur();
@@ -750,7 +759,7 @@ function vWait(w){const q=Q(w.qid),o=other(S.me);
   return`<div class="scr">${homeTop()}<div class="stage"><div class="ghostcard"></div><div class="qcard deck waitcard" role="status"><div class="hg" aria-hidden="true">${I.hour}</div><h1 style="font-size:${Math.min(fs(q?q.q:""),24)}px">${esc(q?q.q:"")}</h1><p>Come back later to see what ${o} said.</p></div></div></div>`+nav();
 }
 const flipBtn=q=>{const l=(q.ip||"each")==="together"?"Answer separately instead":"Answer together instead";return`<button class="ib" data-act="flipIp" aria-label="${l}" title="${l}" style="opacity:.6"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-7M12 14 6 6M12 14l6-8M6 6v4M6 6h4M18 6v4M18 6h-4"/></svg></button>`};
-const menuBtn=()=>`<div class="mwrap"><button class="brand menubtn" data-act="menu" aria-expanded="${!!S.menu}" aria-haspopup="true" aria-label="OUR menu"><img class="lg dk" src="logo.svg" alt=""><img class="lg lt" src="logo-light.svg" alt="">${reveals(S.me).length?'<span class="uline" aria-label="New answers"></span>':""}</button>${S.menu?`<div class="menu" role="menu">${[["home","Home",I.home],["history","History",I.clock],["stats","Stats",I.stats],["add","Add a question",I.plus],["settings","Settings",I.gear]].map(([v,l,i])=>`<button role="menuitem" data-go="${v}" class="${S.view===v?"on":""}">${i}${l}</button>`).join("")}<a role="menuitem" class="mlink" href="../">${I.home}Desire Path</a></div>`:""}</div>`;
+const menuBtn=()=>`<div class="mwrap"><button class="brand menubtn" data-act="menu" aria-expanded="${!!S.menu}" aria-haspopup="true" aria-label="OUR menu"><img class="lg dk" src="logo.svg" alt=""><img class="lg lt" src="logo-light.svg" alt="">${reveals(S.me).length?'<span class="uline" aria-label="New answers"></span>':""}</button>${S.menu?`<div class="menu" role="menu">${[["home","Home",I.home],["history","History",I.clock],["stats","Stats",I.stats],["add","Add a question",I.plus],["settings","Settings",I.gear]].map(([v,l,i])=>`<button role="menuitem" data-go="${v}" class="${S.view===v?"on":""}">${i}${l}</button>`).join("")}</div>`:""}</div>`;
 const menuTop=()=>`<div class="top">${menuBtn()}</div>`;
 const homeTop=()=>`<div class="top">${menuBtn()}${S.swing?`<div class="modepop" role="status">${S.mode==="person"?"In person":"Remote"}</div>`:""}${modeSeg()}</div>`;
 function inputFor(q,d,key){
@@ -773,13 +782,13 @@ function vCard(home){
     <div class="spacer"></div><button class="btn" data-act="saveAction">Done</button>${iconRow(true)}${tail}`;
   }
   const front=!d.flipped,jf=d.justFlipped;d.justFlipped=false;
-  const sw=isSw(q),[L,R]=sw&&front?optsOf(q):front?["Flip","Flip"]:["",""];
+  const sw=isSw(q),[L,R]=sw&&front?optsOf(q):["",""];
   const cL=sw&&front?(PC[L]||"currentColor"):"#efe7dc",cR=sw&&front?(PC[R]||"currentColor"):"#efe7dc";
   const arrows=(mid="")=>`<div class="ends talk"><span>${I.l}</span>${mid}<span>${I.r}</span></div>`;
   const cmF=(rows)=>`<div class="fld"><label class="pn" for="rc">Comment</label><textarea id="rc" data-txt="c" rows="${rows}">${esc(d.c||"")}</textarea></div>`;
   let body;
   if(front)body=`<div></div><h1 style="font-size:${fs(q.q)}px">${esc(q.q)}</h1>${sw?`<div class="ends"><span style="color:${cL}">${I.l}${esc(L)}</span><span style="color:${cR}">${esc(R)}${I.r}</span></div>`:arrows()}`;
-  else if(sw)body=`<div class="qsmall">${esc(q.q)}</div><div class="picked">You picked <b style="color:${TC[d.v]||"#fff"}">${esc(d.v)}</b></div>${cmF(3)}${arrows(`<button class="cmlink" data-act="rUndo">Undo</button>`)}`;
+  else if(sw)body=`<div class="qsmall">${esc(q.q)}</div><div class="picked">You picked <b style="color:${TC[d.v]||"#fff"}">${esc(d.v)}</b></div>${cmF(3)}${arrows(`<button class="cmlink" data-act="rUndo">Change your answer</button>`)}`;
   else{const open=["Open","Guess"].includes(q.type);
     body=`<div class="qsmall">${esc(q.q)}</div>${open?`<textarea data-txt="v" rows="4" aria-label="Your answer">${esc(d.v||"")}</textarea>`:inputFor(q,d,"v")}${open?"":cmF(2)}${arrows()}`}
   const lab=front?(sw?`Swipe left for ${L}, right for ${R}.`:"Swipe to flip the card and answer."):"Swipe either way to save.";
@@ -814,29 +823,31 @@ function revBody(q,ma,oa){
 function vReveal(){
   const q=Q(S.cur.qid),p=S.me,o=other(p);
   const ma=latest(q.id,p),oa=latest(q.id,o);
-  return`<div class="scr">${topBar("")}<div class="stage"><div class="qcard deck"><div class="deckin"><div style="display:flex;flex-direction:column;gap:6px"><div class="small">You both answered</div><h1 style="font-size:${Math.min(fs(q.q),24)}px">${esc(q.q)}</h1></div>
+  return`<div class="scr">${topBar("")}<div class="stage"><div class="qcard deck" id="sw"><div class="deckin"><div style="display:flex;flex-direction:column;gap:6px"><div class="small">You both answered</div><h1 style="font-size:${Math.min(fs(q.q),24)}px">${esc(q.q)}</h1></div>
   ${revBody(q,ma,oa)}</div></div></div>
   ${ma?beforeList(q,p,ma.id):""}${oa?beforeList(q,o,oa.id):""}
   <div class="spacer"></div><button class="btn" data-act="random">Next question</button></div>`;
 }
 const TC={Alistair:"#e3a24f",Sarah:"#8fc3c7"},FC={Alistair:"#a35f06",Sarah:"#1e3b3e"},LR=["Alistair","Sarah"];
+let welReady=false,welAnim=false,welT=null;
 function vPerson(){
   if(tutOn("intro"))return`<div class="scr">${homeTop()}<div class="stage"></div></div>`;
-  if(tutOn("t0")){if(!S.cur||S.cur.qid!=="T00"){S.cur={qid:"T00",from:null};S.draft={}}}
+  if(tutOn("t0")){if(!welReady){if(!welT)welT=setTimeout(()=>{welReady=true;welAnim=true;welT=null;render()},700);return`<div class="scr">${homeTop()}<div class="stage"></div></div>`}
+    if(!S.cur||S.cur.qid!=="T00"){S.cur={qid:"T00",from:null};S.draft={}}}
   else if(tutOn("t1","t2")){if(!S.cur||S.cur.qid!=="T01"||S.cur.done){S.cur={qid:"T01",from:null};S.draft={}}}
   else if(!S.cur||!Q(S.cur.qid)||S.cur.done||S.cur.from||hid("Together",S.cur.qid)){const id=nextDeck("Together");S.cur={qid:id,from:null};S.draft={}}
   const q=Q(S.cur.qid),d=S.draft,talk=!isSw(q),each=!talk&&(q.ip||"each")==="each",tog=!talk&&!each;
   const front=!tog&&!d.flipped,jf=d.justFlipped;d.justFlipped=false;
-  const [L,R]=tog?optsOf(q):front?["Flip","Flip"]:["Next","Next"];
+  const [L,R]=tog?optsOf(q):["",""];
   const cL=tog?(PC[L]||"currentColor"):"var(--cu)",cR=tog?(PC[R]||"currentColor"):"var(--cu)";
-  const link=(each||tog)&&!front?`<button class="cmlink" data-act="pCm">${d.cm?"No comment":"Add a comment"}</button>`:"";
+  const link=(each||tog)&&!front?`<button class="cmlink" data-act="pCm">${d.cm?"Remove comment":"Add a comment"}</button>`:"";
   const arrows=`<div class="ends talk"><span>${I.l}</span><span>${I.r}</span></div>`,arrowsL=`<div class="ends talk"><span>${I.l}</span>${link}<span>${I.r}</span></div>`;
   const small=`<div class="qsmall">${esc(q.q)}</div>`,big=(n)=>`<h1 style="font-size:${Math.min(fs(q.q),n)}px">${esc(q.q)}</h1>`;
   const box=(w,k,ph,rows)=>`<div class="fld"><label class="pn" for="${k}_${w}" style="color:${TC[w]}">${w}</label><textarea id="${k}_${w}" data-txt="${k}_${w}" rows="${rows}">${esc(d[k+"_"+w]||"")}</textarea></div>`;
   const inl=(w,k)=>`<div class="fld inl"><label class="pn" for="${k}_${w}" style="color:${TC[w]}">${w}</label><input type="text" id="${k}_${w}" data-txt="${k}_${w}" value="${esc(d[k+"_"+w]||"")}"></div>`;
   let body;
   const wel=q.id==="T00";
-  if(wel)body=`<div class="welsmall">Welcome to the tutorial</div><h1 style="font-size:34px">Swipe to get started</h1><div></div>`;
+  if(wel)body=`<div class="welsmall">Tutorial</div><h1 style="font-size:34px">Swipe this card</h1><div></div>`;
   else if(front)body=`<div></div>${big(99)}<div></div>`;
   else if(talk)body=`${small}<div class="tans talkans">${LR.map(w=>box(w,"v","Quick answer",2)).join("")}</div>${arrows}`;
   else if(each)body=`${d.cm?small:big(22)}<div class="picks">${LR.map(w=>`<div class="pcol" role="group" aria-label="${w}'s pick"><div class="pn" style="color:${TC[w]}">${w}</div>${optsOf(q).map(o=>`<button class="popt${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]}" data-ppick="${w}" data-val="${esc(o)}" aria-pressed="${d["v_"+w]===o}">${esc(o)}</button>`).join("")}</div>`).join("")}</div>${d.cm?`<div class="tans">${LR.map(w=>inl(w,"c")).join("")}</div>`:""}${arrowsL}`;
@@ -844,7 +855,7 @@ function vPerson(){
   const lab=front?"Swipe to flip the card.":talk?"Type a quick answer each if you like, then swipe to go on.":each?"Tap a pick for each of you.":`Swipe left for ${L}, right for ${R}.`;
   const icons=`<div class="iconrow"><button class="ib" data-act="pSkip" aria-label="Skip for now" title="Skip for now">${I.skip}</button><button class="ib" data-act="pHide" aria-label="Don't show again" title="Don't show again">${I.block}</button></div>`;
   const open=!front&&(talk||d.cm);
-  return`<div class="scr">${homeTop()}<div class="stage"><div class="ghostcard"></div><div class="swipe${!front&&!tog?" eachcard":""}${open?" open":""}${jf?" flipin":""}" id="sw" tabindex="0" ${front&&!wel?'data-flip="1"':""} aria-label="${esc(wel?"Welcome to the tutorial. Swipe to get started.":q.q+" "+lab)}"><span class="stamp l" id="stL" style="color:${cL};border-color:${cL}">${wel?"":esc(L)}</span><span class="stamp r" id="stR" style="color:${cR};border-color:${cR}">${wel?"":esc(R)}</span>${body}</div></div>${icons}</div>`;
+  return`<div class="scr">${homeTop()}<div class="stage"><div class="ghostcard"></div><div class="swipe${!front&&!tog?" eachcard":""}${open?" open":""}${jf?" flipin":""}${wel&&welAnim?(welAnim=false," flipwel"):""}" id="sw" tabindex="0" ${front&&!wel?'data-flip="1"':""} aria-label="${esc(wel?"Welcome to the tutorial. Swipe to get started.":q.q+" "+lab)}"><span class="stamp l" id="stL" style="color:${cL};border-color:${cL}">${wel?"":esc(L)}</span><span class="stamp r" id="stR" style="color:${cR};border-color:${cR}">${wel?"":esc(R)}</span>${body}</div></div>${icons}</div>`;
 }
 function savePicks(){const q=Q(S.cur.qid),d=S.draft;
   LR.filter(w=>d["v_"+w]).forEach(w=>S.A.push({id:uid(),qid:q.id,who:w,value:d["v_"+w],comment:(d["c_"+w]||"").trim(),ts:Date.now(),mode:"person"}));
@@ -957,32 +968,33 @@ function playIntro(){
   kn.addEventListener("keydown",e=>{if(["ArrowRight","Enter"," "].includes(e.key)){e.preventDefault();fin()}});
 }
 function endIntro(){(playIntro.T||[]).forEach(clearTimeout);const ov=$("#intro");if(ov){ov.classList.add("out");setTimeout(()=>ov.remove(),700)}
-  if(tutOn("intro")){S.tut={step:"t0"};S.mode="person";S.me="Sarah";S.view="home";S.cur=null;S.draft={};save();render()}}
+  if(tutOn("intro")){welReady=false;S.tut={step:"t0"};S.mode="person";S.me="Sarah";S.view="home";S.cur=null;S.draft={};save();render()}}
 // ---------- Tutorial coach marks ----------
-const COACH={t0:["#sw","",0,0,1],t1:["#sw","Swipe the card to answer.",0,750,1],
- t2:["#sw","Tap your answer and Sarah's answer, then swipe to continue.",0,0,1,"below"],
- t3:[".iconrow","Use these to skip a card for now, or block it so it never comes back.",1,250,1],
+const COACH={t0:["#sw","",0,0,1],
+ t2:["#sw","Tap your answer and Sarah's answer, then swipe to continue.",0,0,1,"attach"],
+ t3:[".iconrow","Use these to skip a card for now, or block it so it never comes back.","Got it",250,1],
  t4:[".modebtn","<b>Change mode</b><br>Tap the remote to switch between in person and remote.",0,0,1],
- t5:["#sw","Remote is for when we're apart, each on our own phone. Swipe right for yes, left for no.",0,0,1],
- t6:["#sw","Add a comment if you like, then swipe to lock in your answer.",0,0,1],
- t7:[".menubtn","Tap OUR for more options.",0,1000,1]};
+ t5:[".stage","<b>Remote</b> mode is for when we're apart. You'll get a link for this later.","Got it",0,1,"center"],
+ t7:[".waitcard .hg","You can answer one question at a time, then wait for the other person to answer.","See Sarah's answer",400,1],
+ t8:[".menubtn","Tap OUR for more options.",0,1000,1],
+ t8m:[".menu","Here's everything else: your history, stats, adding your own questions and settings.","Got it",300,0,"below"]};
 function coach(){
-  const ph=$("#phone"),step=S.tut&&S.tut.step,c=COACH[step],keep=c&&!S.menu?step:null;
-  ph.classList.toggle("tut8",tutOn("t8"));ph.classList.toggle("spot-menu",keep==="t7");ph.classList.toggle("spot-icons",keep==="t3");ph.classList.toggle("spot-remote",keep==="t4");ph.classList.toggle("spot-card",["t0","t1","t2","t5","t6"].includes(keep));
+  const ph=$("#phone"),step=S.tut&&S.tut.step,c=COACH[step],keep=c&&(!S.menu||step==="t8m")?step:null;
+  ph.classList.toggle("tut8",tutOn("t9"));ph.classList.toggle("spot-menu",keep==="t8");ph.classList.toggle("spot-icons",keep==="t3");ph.classList.toggle("spot-remote",keep==="t4");ph.classList.toggle("spot-card",["t0","t2","t5","t7"].includes(keep));
   ph.querySelectorAll(".coach,.spot").forEach(x=>{if(x.dataset.step!==keep)x.remove()});
-  if(!tutOn("t8"))ph.querySelectorAll(".tutdone").forEach(x=>x.remove());
+  if(!tutOn("t9"))ph.querySelectorAll(".tutdone").forEach(x=>x.remove());
   if(!S.tut)return;
   if(tutOn("intro")){playIntro();return}
-  if(tutOn("t8")){if(!ph.querySelector(".tutdone"))ph.insertAdjacentHTML("beforeend",`<div class="tutdone"><div class="tdbox" role="dialog" aria-labelledby="tdh"><h2 id="tdh">Tutorial complete</h2><p>You'll be sent a link you can open on your own phone, in the browser or saved to your home screen like an app.</p><p><b>Tap the remote when you're ready to go back to the start.</b></p></div></div>`);return}
+  if(tutOn("t9")){if(!ph.querySelector(".tutdone"))ph.insertAdjacentHTML("beforeend",`<div class="tutdone"><div class="tdbox" role="dialog" aria-labelledby="tdh"><h2 id="tdh">Tutorial complete</h2><p>You'll get a link later.</p><p><b>Tap the remote when you're ready to get started.</b></p></div></div>`);return}
   if(!keep)return;const tg=$(c[0]);if(!tg)return;
   let el=ph.querySelector(".coach");const d=(c[3]||0)+"ms";
   if(!c[1]){if(c[4]&&!ph.querySelector(".spot")){const sp=document.createElement("div");sp.className="spot";sp.dataset.step=step;ph.appendChild(sp)}return}
-  if(!el){el=document.createElement("div");el.className="coach";el.dataset.step=step;el.setAttribute("role","status");el.innerHTML=`<div>${c[1]}</div>${c[2]?`<button data-act="coachOk">Got it</button>`:""}`;el.style.animation=`coachin .4s ease-out ${d} both`;ph.appendChild(el);
+  if(!el){el=document.createElement("div");el.className="coach";el.dataset.step=step;el.setAttribute("role","status");el.innerHTML=`<div>${c[1]}</div>${c[2]?`<button data-act="coachOk">${c[2]}</button>`:""}`;el.style.animation=`coachin .4s ease-out ${d} both`;ph.appendChild(el);
     if(c[4]){const sp=document.createElement("div");sp.className="spot";sp.dataset.step=step;sp.style.animationDelay=d;ph.appendChild(sp)}}
   const pr=ph.getBoundingClientRect(),r=tg.getBoundingClientRect(),w=Math.min(270,pr.width-28);el.style.width=w+"px";
-  const cx=r.left+r.width/2-pr.left,left=Math.max(14,Math.min(pr.width-w-14,cx-w/2)),below=c[0]===".modebtn"||c[0]===".menubtn"||c[5]==="below";
-  const top=below?r.bottom-pr.top+12:r.top-pr.top-el.offsetHeight-14;
-  el.style.left=left+"px";el.style.top=Math.max(8,top)+"px";el.style.setProperty("--ax",(cx-left)+"px");el.classList.toggle("below",below);el.classList.toggle("above",!below);
+  const cx=r.left+r.width/2-pr.left,left=Math.max(14,Math.min(pr.width-w-14,cx-w/2)),below=c[0]===".modebtn"||c[0]===".menubtn"||c[5]==="below";const mid=c[5]==="center";
+  const top=mid?r.top-pr.top+r.height/2-el.offsetHeight/2:below?r.bottom-pr.top+12:r.top-pr.top-el.offsetHeight-(c[5]==="attach"?8:14);
+  el.style.left=left+"px";el.style.top=Math.max(8,top)+"px";el.style.setProperty("--ax",(cx-left)+"px");el.classList.toggle("mid",mid);el.classList.toggle("below",below&&!mid);el.classList.toggle("above",!below&&!mid);
 }
 let lastKey=null;
 function render(){
@@ -994,12 +1006,13 @@ function render(){
   $("#app").innerHTML=(VIEWS[S.view]||vHome)();
   if(["history","histDetail","stats","add","settings","bank"].includes(S.view)){const sc=$("#app .scr");if(sc){sc.classList.add("sheet");if(S.view!=="bank")sc.insertAdjacentHTML("afterbegin",menuTop())}}
   {const card=$("#sw")||$(".waitcard"),key=card?S.mode+"|"+(S.cur&&S.cur.qid)+"|"+(card.id||"w"):null;
-   if(card&&S.view==="home"&&lastKey!==null&&key!==lastKey&&!card.classList.contains("flipin")){card.classList.add(S.cur&&S.cur.qid==="T00"?"flipwel":"comein");const g=$(".ghostcard");if(g)g.classList.add("comein")}lastKey=key}
+   if(card&&S.view==="home"&&lastKey!==null&&key!==lastKey&&!card.classList.contains("flipin")){card.classList.add(S.cur&&S.cur.qid==="T00"?"":"comein");const g=$(".ghostcard");if(g)g.classList.add("comein")}lastKey=key}
   document.querySelectorAll("#app .swipe,#app .qcard.deck").forEach(el=>{if(!el.querySelector(".stitch"))el.insertAdjacentHTML("beforeend",'<svg class="stitch" aria-hidden="true"><rect rx="20" ry="20"/></svg>')});
   coach();
   bindSwipe();
 }
-function pickSwipe(i){const q=Q(S.cur.qid),d=S.draft;
+function pickSwipe(i){if(S.view==="reveal"){if(tutOn("t7r"))S.tut.step="t8";nextCard();return}
+const q=Q(S.cur.qid),d=S.draft;
   if(S.mode==="person"){
     const push=(who,value,comment)=>S.A.push({id:uid(),qid:q.id,who,value,comment:(comment||"").trim(),ts:Date.now(),mode:"person"});
     const done=()=>{consume("done");S.cur=null;S.draft={};go("home")};
@@ -1009,13 +1022,13 @@ function pickSwipe(i){const q=Q(S.cur.qid),d=S.draft;
     if(!d.flipped){d.flipped=true;d.justFlipped=true;if(tutOn("t1"))S.tut.step="t2";save();render();return}
     if(!isSw(q)){LR.forEach(w=>{const v=(d["v_"+w]||"").trim();if(v)push(w,v,"")});done();return}
     savePicks();return}
-  if(!d.flipped){if(isSw(q))d.v=optsOf(q)[i];d.flipped=true;d.justFlipped=true;if(tutOn("t5"))S.tut.step="t6";save();render();return}
+  if(!d.flipped){if(isSw(q))d.v=optsOf(q)[i];d.flipped=true;d.justFlipped=true;save();render();return}
   if(!isSw(q)&&!(d.v&&String(d.v).trim())){if(tutOn("t6")){render();toast("Nice try. You have to answer this one.");return}skipR();return}
   if(tutOn("t6"))S.tut.step="t7";
   afterSave(record(d.v,d.c))}
 function bindSwipe(){
   const el=$("#sw");if(!el)return;
-  let x0=null,dx=0;const L=$("#stL"),R=$("#stR");
+  let x0=null,dx=0;const nob={style:{}},L=$("#stL")||nob,R=$("#stR")||nob;
   const shade=()=>{};
   el.addEventListener("pointerdown",e=>{if(e.target.closest("button,input,textarea,label"))return;x0=e.clientX;dx=0;el.setPointerCapture(e.pointerId);el.classList.add("drag");el.style.transform="scale(1.02)"});
   const G=el.parentNode.querySelector(".ghostcard");
@@ -1040,11 +1053,11 @@ document.addEventListener("input",e=>{const ds=e.target.dataset||{};
   save()});
 document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.bcat){S.bcat=e.target.value;S.bedit=null;S.bdel=null;S.bmore=false;render();return}const k=e.target.dataset&&e.target.dataset.txt;if(k){S.draft[k]=e.target.value;save()}});
 document.addEventListener("click",e=>{
-  if(S.menu&&!e.target.closest(".mwrap")){S.menu=false;render();return}
+  if(S.menu&&!e.target.closest(".mwrap")&&!e.target.closest(".coach")){S.menu=false;if(tutOn("t8m"))S.tut.step="t8";render();return}
   const b=e.target.closest("button");if(!b)return;const ds=b.dataset;
   if(ds.act==="skipIntro"){endIntro();return}
-  if(tutOn("t5","t6")&&(ds.go||ds.me||["skip","hide","later","toggleMode","menu","demoNext"].includes(ds.act)||b.classList.contains("back"))){toast("Nice try. You have to answer this one.");return}
-  if(S.tut&&S.tut.step!=="intro"&&(ds.me||ds.go)&&!tutOn("t8")){toast("Finish the tutorial first");return}
+  if(tutOn("t5","t6","t7","t7r")&&(ds.go||ds.me||["skip","hide","later","toggleMode","menu","demoNext"].includes(ds.act)||b.classList.contains("back"))){toast("Nice try. You have to answer this one.");return}
+  if(S.tut&&S.tut.step!=="intro"&&(ds.me||ds.go)&&!tutOn("t9")){toast("Finish the tutorial first");return}
   if(["skip","later","hide","pSkip","pHide","demoNext"].includes(ds.act)&&!ds.go2){const el=$("#sw")||$(".waitcard");if(el&&!matchMedia("(prefers-reduced-motion: reduce)").matches){el.classList.add("leaving");ds.go2="1";setTimeout(()=>b.click(),240);return}}
   if(ds.me){S.me=ds.me;S.mode="remote";S.cur=null;S.draft={};go("home");return}
   if(b.id==="reset"){try{localStorage.removeItem("our-gift-v2")}catch(_){}S=seed();render();toast("Demo reset");return}
@@ -1063,10 +1076,17 @@ document.addEventListener("click",e=>{
   const act=ds.act;if(!act)return;
   if(act==="pCm"){const q=Q(S.cur.qid),each=isSw(q)&&(q.ip||"each")==="each";clearTimeout(window.__auto);
     S.draft.cm=!S.draft.cm;save();render();return}
-  if(act==="rUndo"){S.draft={};if(tutOn("t6"))S.tut.step="t5";save();render();return}
-  if(act==="menu"){if(tutOn("t1","t2","t3","t4")){toast("Hang on, the tutorial will get to that");return}S.menu=!S.menu;render();
-    if(tutOn("t7")&&S.menu)setTimeout(()=>{S.menu=false;S.tut.step="t8";save();render()},1700);return}
-  if(act==="coachOk"){if(tutOn("t3"))S.tut.step="t4";save();render();return}
+  if(act==="rUndo"){S.draft={};save();render();return}
+  if(act==="menu"){if(S.tut&&!tutOn("t8","t8m")){toast("Hang on, the tutorial will get to that");return}S.menu=!S.menu;
+    if(tutOn("t8")&&S.menu)S.tut.step="t8m";else if(tutOn("t8m")&&!S.menu)S.tut.step="t8";save();render();return}
+  if(act==="coachOk"){
+    if(tutOn("t3"))S.tut.step="t4";
+    else if(tutOn("t5")){S.tut.step="t6";S.cur=null;S.draft={}}
+    else if(tutOn("t7")){const mine=S.A.filter(a=>a.qid==="T02"&&a.who==="Alistair").sort((a,b)=>b.ts-a.ts)[0];
+      const sa={id:uid(),qid:"T02",who:"Sarah",value:"I hope not",comment:"",ts:Date.now(),mode:"remote",respondsTo:mine?mine.id:undefined};
+      S.A.push(sa);S.seen.Alistair.push(sa.id);S.cur={qid:"T02",from:null};S.tut.step="t7r";go("reveal");return}
+    else if(tutOn("t8m")){S.menu=false;S.tut.step="t9"}
+    save();render();return}
   if(act==="restartTut"){S.tut={step:"intro"};S.mode="person";S.me="Sarah";S.cur=null;S.draft={};S.menu=false;go("home");return}
   if(act==="askFresh"){S.askFresh=true;S.backup=false;S.bankWarn=false;render();return}
   if(act==="noFresh"){S.askFresh=false;render();return}
@@ -1087,8 +1107,8 @@ document.addEventListener("click",e=>{
     S.bedit=null;save();render();return}
   if(act==="bDelYes"){const q=Q(S.bdel);if(q)q.del=true;S.bdel=null;toast("Question deleted");save();render();return}
   if(act==="demoNext"){S.draft={};S.count[S.me]++;S.cur={qid:nextDeck(S.me),from:null};go("home");return}
-  if(act==="random"){nextCard();return}
-  if(act==="toggleMode"&&tutOn("t8")){S.tut=null;S.mode="person";S.me="Sarah";S.cur=null;S.draft={};S.menu=false;S.swing=1;go("home");toast("You're all set");return}
+  if(act==="random"){if(tutOn("t7r"))S.tut.step="t8";nextCard();return}
+  if(act==="toggleMode"&&tutOn("t9")){S.tut=null;S.mode="person";S.me="Sarah";S.cur=null;S.draft={};S.menu=false;S.swing=1;go("home");return}
   if(act==="toggleMode"&&S.tut&&!tutOn("t4")){toast("Hang on, the tutorial will get to that");return}
   if(act==="toggleMode"&&tutOn("t4")){S.tut.step="t5";S.me="Alistair"}
   if(act==="toggleMode"){S.mode=S.mode==="person"?"remote":"person";S.cur=null;S.draft={};S.swing=1;go("home");return}
