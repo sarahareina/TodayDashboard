@@ -691,7 +691,7 @@ function gate(kind,msg){
 function fetchFresh(keepBackup){gate("loading");return api("ourLoad").then(r=>{BANK=(r&&r.bank)||[];if(BANK.length<10)throw new Error("No questions found");
   S=seed();S.tutStamp=TUT_STAMP;if(keepBackup)restore(r.backup);lastSig=keepBackup?sig():null;save();render()}).catch(e=>gate("error",e&&e.message))}
 // Testing aid: each update restarts the tutorial once. Set TUT_STAMP to "" to turn it off.
-const TUT_STAMP="stamp-1798688133";
+const TUT_STAMP="stamp-1798688697";
 function tutStamp(){if(!TUT_STAMP||S.tutStamp===TUT_STAMP)return;S.tutStamp=TUT_STAMP;S.tut={step:"intro"};S.mode="person";S.me="Sarah";S.cur=null;S.draft={};S.menu=false;S.view="home";save()}
 function boot(){if(!ourKey()){gate("nokey");return}if(HAVE_LOCAL){lastSig=null;tutStamp();render();return}fetchFresh(true)}
 S=load();
