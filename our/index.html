@@ -587,6 +587,11 @@ html,body{background:#202627}
 .catmix .cmh{display:flex;justify-content:space-between;align-items:center}
 .catmix .chips{gap:6px}
 .catmix .chip{min-height:36px;padding:0 12px;font-size:13px}
+/* v29: cards shrink to fit shorter screens */
+.stage{min-height:0!important}
+.swipe,.swipe.eachcard,.swipe.open,.phone .qcard.deck{height:min(380px,calc(100dvh - 236px))!important;min-height:0!important;width:min(300px,82%,calc((100dvh - 236px)*.79))!important}
+@media(max-height:700px){#app .scr{padding:14px 18px 10px;gap:12px}.swipe,.phone .qcard.deck{padding:20px!important}.swipe.open{gap:8px}}
+@media(max-height:620px){.swipe h1{font-size:min(1em,22px)}.swipe.open .popt{min-height:30px}.swipe .fld.inl input{min-height:30px}}
 </style>
 
 <div class="demo">
