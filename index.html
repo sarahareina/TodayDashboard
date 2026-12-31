@@ -382,7 +382,7 @@ function toast(msg, isError) {
 }
 
 // Which sections are open. Each time the page opens, only To-do is open.
-let OPEN = { moodfeel: true, shoplist: true, chemistlist: true, moodgtd: true, todos: true, mailreview: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
+let OPEN = { moodfeel: true, shoplist: true, chemistlist: true, moodgtd: true, todos: true, chores: true, mailreview: true, jobs: true, moodweek: true, moodmonth: true, meallist: true, moodwhat: true, moodcheck: true, moodsleep: true, applied: true, gifts: true };
 let TAB = "daily";
 function saveOpen() {}
 // Expand all doesn't count as opening each section for usage tracking.
@@ -568,6 +568,12 @@ function render() {
         <select id="newTodoLabel" class="addlabel" aria-label="Label"></select>
         <button class="primary" type="submit">Add</button>
       </form>`)}
+    ${sec("chores", "Chores", "", `
+      <ul class="plain" id="chores"></ul>
+      <form class="addrow" id="addChore">
+        <input id="newChore" placeholder="Add a chore" aria-label="New chore" autocomplete="off">
+        <button class="primary" type="submit">Add</button>
+      </form>`)}
 
     ${D.mail && Array.isArray(D.mail.waiting) ? sec("mailreview", `Inbox review${D.mail && D.mail.waiting && (D.mail.waiting.length + D.mail.needsYou.length) ? `<span class="count">${D.mail.waiting.length + D.mail.needsYou.length}</span>` : ""}`, `<span class="meta">${D.mail && D.mail.checks && D.mail.checks.length ? "Checked " + mrWhen(D.mail.checks[0].at) : ""}</span>`, `<div id="mailreview"></div>`) : ""}
 
@@ -685,7 +691,7 @@ function render() {
     $("newTodo").value = "";
     if (SHOP_RE.test(v)) { addShopLocal(v); toast("Added to Food shop"); return; }
     if (CHEMIST_RE.test(v)) { addShopLocal(v); toast("Added to Chemist"); return; }
-    call("addTodo", v, $("newTodoLabel").value).then(todos => { D.todos = todos; renderTodos(); toast("Added"); })
+    call("addTodo", v, $("newTodoLabel").value).then(todos => { D.todos = todos; renderTodos(); toast(/^\s*chores?\b/i.test(v) ? "Added to Chores" : "Added"); })
       .catch(err => toast("Couldn't add: " + err.message, true));
   };
 }
@@ -760,7 +766,7 @@ function effortCmp(a, b, mode) {
 }
 function renderTodoFilter() {
   const box = $("todoFilter");
-  const used = [...new Set(D.todos.map(shownLabel).filter(Boolean))].sort((a, b) => labelRank(a) - labelRank(b));
+  const used = [...new Set(D.todos.filter(t => !isChore(t)).map(shownLabel).filter(Boolean))].sort((a, b) => labelRank(a) - labelRank(b));
   if (todoFilter && !used.includes(todoFilter)) todoFilter = "";
   if (!used.length) { box.innerHTML = ""; return; }
   box.innerHTML = `<button class="tchip tall ${todoFilter ? "" : "on"}" data-tf="">All</button>` +
@@ -772,10 +778,12 @@ function renderTodos() {
   const sel = $("newTodoLabel");
   if (sel.tagName === "SELECT" && !sel.options.length) sel.innerHTML = labelOptions("");
   renderTodoFilter();
+  renderChores();
   const ul = $("todos");
-  if (!D.todos.length) { ul.innerHTML = ""; return; }
+  const mine = D.todos.filter(t => !isChore(t));
+  if (!mine.length) { ul.innerHTML = ""; return; }
   const mode = effortMode();
-  const sorted = [...D.todos].filter(t => !todoFilter || shownLabel(t) === todoFilter)
+  const sorted = [...mine].filter(t => !todoFilter || shownLabel(t) === todoFilter)
     .sort((a, b) => a.done - b.done || groupRank(a) - groupRank(b) || effortCmp(a, b, mode) || todoRank(a) - todoRank(b));
   ul.innerHTML = sorted.map((t, i) => editingTodo === t.id
     ? `<li><input type="checkbox" class="check" disabled><input class="todoedit" id="todoEdit" value="${esc(t.title)}" aria-label="Edit to-do"><select class="todoselect" id="todoEditLabel" aria-label="Label">${labelOptions(shownLabel(t))}</select><select class="todoselect" id="todoEditEffort" aria-label="Effort"><option value="">Effort</option><option ${t.effort === "Quick" ? "selected" : ""}>Quick</option><option ${t.effort === "Focus" ? "selected" : ""}>Focus</option></select></li>`
@@ -1772,7 +1780,7 @@ function renderCategories() {
    sections (like Birthdays) aren't flagged as quickly as daily ones (like to-dos). One quiet
    suggestion shows at a time; "No" snoozes it, "Hide it" hides the section (restorable at the bottom). */
 const SECTION_INFO = {
-  todos: { name: "To-do", days: 3 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
+  todos: { name: "To-do", days: 3 }, chores: { name: "Chores", days: 1e6 }, summary: { name: "Summary", days: 5 }, ccpayoff: { name: "Credit card payoff", days: 14 }, bills: { name: "Bills and subscriptions", days: 7 },
   rent: { name: "Rent and expenses", days: 10 }, today: { name: "Today", days: 10 }, upcoming: { name: "Coming up", days: 14 },
   jobs: { name: "Job applications", days: 14 }, moodweek: { name: "Mood: last 7 days", days: 30 }, moodmonth: { name: "Last 30 days", days: 30 }, moodtime: { name: "Patterns", days: 60 }, meallist: { name: "What's in", days: 30 }, moodwhat: { name: "What you did", days: 60 }, moodcheck: { name: "Mood", days: 3 }, moodgtd: { name: "Getting things done", days: 30 }, leave: { name: "Annual leave", days: 30 }, gifts: { name: "Christmas gifts", days: 14 }, applied: { name: "Applied", days: 14 }, moodsleep: { name: "Sleep", days: 30 }, review: { name: "Last 7 days", days: 30 }, dance: { name: "Upcoming dance events", days: 30 },
   mailreview: { name: "Inbox review", days: 7 }, tax: { name: "Tax uploads", days: 35 }, inboxes: { name: "Inboxes", days: 35 }, renewals: { name: "Renewals", days: 60 },
@@ -1820,6 +1828,41 @@ function addRecent(t) {
   D.recentDone = (D.recentDone || []).filter(x => x.id !== t.id);
   D.recentDone.unshift({ title: t.title, id: t.id, doneAt: Date.now(), label: t.label || "", softBy: t.softBy || "" });
 }
+/* Chores: a separate list under To-do (To do tab, List = "Chores").
+   Add here, or with a Google Task starting "Chore" or "Chores" (e.g. "Chore vacuum"). */
+const isChore = t => t.list === "Chores";
+function renderChores() {
+  const ul = $("chores");
+  if (!ul) return;
+  const list = D.todos.filter(isChore);
+  ul.innerHTML = list.length ? list.map((t, i) => `<li><input type="checkbox" class="check" id="chore-${i}" ${t.done ? "checked" : ""}><label for="chore-${i}" class="todolabel ${t.done ? "muted" : ""}" style="${t.done ? "text-decoration:line-through" : ""}">${esc(t.title)}</label></li>`).join("")
+    : `<li class="meta">No chores on the list.</li>`;
+  list.forEach((t, i) => {
+    const c = $("chore-" + i); if (!c) return;
+    c.onchange = () => {
+      const v = c.checked; t.done = v; renderChores();
+      save("setTodoDone", [t.id, v], () => { t.done = !v; });
+      if (v) {
+        setTimeout(() => { if (t.done) { D.todos = D.todos.filter(x => x !== t); renderChores(); } }, 1200);
+        undoToast(`Done: ${t.title}`, () => {
+          t.done = false; if (!D.todos.includes(t)) D.todos.push(t); renderChores();
+          save("setTodoDone", [t.id, false], () => {});
+        });
+      }
+    };
+  });
+  const f = $("addChore");
+  if (f) f.onsubmit = e => {
+    e.preventDefault();
+    const v = $("newChore").value.trim(); if (!v) return;
+    $("newChore").value = "";
+    const temp = { title: v.replace(/^\s*chores?\b\s*[:\-–,]?\s*/i, "") || v, id: "tmp-" + Date.now(), done: false, list: "Chores" };
+    D.todos = [...D.todos, temp]; renderChores();
+    call("addChore", v).then(todos => { if (Array.isArray(todos)) D.todos = todos; renderTodos(); cacheData(); toast("Added"); })
+      .catch(err => { D.todos = D.todos.filter(x => x !== temp); renderChores(); toast("Couldn't add: " + (err.message || err), true); });
+  };
+}
+
 function untickTodo(t) {
   t.done = false;
   D.recentDone = (D.recentDone || []).filter(x => x.id !== t.id);
