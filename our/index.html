@@ -510,7 +510,7 @@ textarea:focus,input:focus,select:focus{border-color:var(--cu)}
 .welsmall{font-size:15px;color:#ece4d8;font-weight:600}
 /* v20: new backgrounds + logo */
 :root:not(.wood) .phone{background:url("remote-bg3.jpg") center/cover no-repeat,#9a9a98}
-.wood .phone{background:url("person-bg3.jpg") center/cover no-repeat,#1f3d3c}
+.wood .phone{background:url("remote-bg4.jpg") center/cover no-repeat,#1f3d3c}
 .menubtn .lg{height:24px;width:auto;display:block}
 .menubtn .lt{display:none}.wood .menubtn .lt{display:block}.wood .menubtn .dk{display:none}
 #phone.spot-menu .menubtn .lt{display:none}#phone.spot-menu .menubtn .dk{display:block}
@@ -598,6 +598,10 @@ html,body{background:#202627}
 /* party mode */
 .partytag{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1d1712;background:rgba(255,255,255,.85);padding:6px 12px;border-radius:99px}
 .partyexit{align-self:center;border:0;background:rgba(255,255,255,.92);color:#1d1712;border-radius:99px;padding:10px 22px;min-height:44px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+/* v32: party background, remote icons light again */
+:root.partymode .phone{background:url("party-bg.jpg") center/cover no-repeat,#f7c4e6!important}
+.partymode .menubtn .lt{display:none!important}.partymode .menubtn .dk{display:block!important}
+.wood .iconrow .ib{color:rgba(243,239,232,.75)}
 </style>
 
 <div class="demo">
@@ -687,7 +691,7 @@ function gate(kind,msg){
 function fetchFresh(keepBackup){gate("loading");return api("ourLoad").then(r=>{BANK=(r&&r.bank)||[];if(BANK.length<10)throw new Error("No questions found");
   S=seed();S.tutStamp=TUT_STAMP;if(keepBackup)restore(r.backup);lastSig=keepBackup?sig():null;save();render()}).catch(e=>gate("error",e&&e.message))}
 // Testing aid: each update restarts the tutorial once. Set TUT_STAMP to "" to turn it off.
-const TUT_STAMP="stamp-1798687455";
+const TUT_STAMP="stamp-1798688133";
 function tutStamp(){if(!TUT_STAMP||S.tutStamp===TUT_STAMP)return;S.tutStamp=TUT_STAMP;S.tut={step:"intro"};S.mode="person";S.me="Sarah";S.cur=null;S.draft={};S.menu=false;S.view="home";save()}
 function boot(){if(!ourKey()){gate("nokey");return}if(HAVE_LOCAL){lastSig=null;tutStamp();render();return}fetchFresh(true)}
 S=load();
@@ -798,11 +802,8 @@ function waitingOn(p){const m=S.A.filter(a=>a.who===p&&a.mode==="remote"&&!a.res
 // ---------- Party mode: just surfaces questions, nothing is saved ----------
 const PARTY_W={"Silly":6,"Getting to know you":1,"Who's more likely":.6,"Spicy":.4};
 const PERSONAL=/\b(me|my|mine|I|I'm|I'd|I've|I'll|we|we're|we'd|we've|our|us)\b/;
-function partyDeck(){const g={};S.qs.forEach(q=>{if(q.tut||q.del||!PARTY_W[q.cat]||PERSONAL.test(q.q)||S.hidden.Together.includes(q.id))return;(g[q.cat]=g[q.cat]||[]).push(q.id)});
-  Object.values(g).forEach(shuf);const out=[];
-  for(;;){const live=Object.keys(g).filter(c=>g[c].length);if(!live.length)break;const ws=live.map(c=>PARTY_W[c]),tot=ws.reduce((a,b)=>a+b,0);
-    let r=Math.random()*tot,i=0;while(r>ws[i]){r-=ws[i];i++}out.push(g[live[i]].pop())}
-  return out}
+function partyDeck(){const tagged=S.qs.some(q=>q.party);
+  return shuf(S.qs.filter(q=>!q.tut&&!q.del&&!S.hidden.Together.includes(q.id)&&(tagged?q.party:(PARTY_W[q.cat]&&!PERSONAL.test(q.q)))).map(q=>q.id))}
 function vParty(){
   if(!S.partyDeck||!S.partyDeck.length)S.partyDeck=partyDeck();
   const q=Q(S.partyDeck[0]);if(!q){S.party=false;return vHome()}
@@ -1077,7 +1078,7 @@ function coach(){
 }
 let lastKey=null;
 function render(){
-  document.documentElement.classList.toggle("wood",S.mode==="remote"||!!S.party);
+  document.documentElement.classList.toggle("wood",S.mode==="remote"||!!S.party);document.documentElement.classList.toggle("partymode",!!S.party);
   const ip=S.mode==="person";document.getElementById("vlabel").hidden=ip;document.getElementById("who").hidden=ip;
   const ml=document.getElementById("modelabel");if(ml)ml.textContent=S.mode==="person"?"In person, one shared phone":"Remote";
   document.querySelectorAll("#who button").forEach(b=>b.classList.toggle("on",b.dataset.me===S.me));
@@ -1163,7 +1164,10 @@ document.addEventListener("click",e=>{
   if(act==="catSave"){const w=S.catDraft||(S.catMode&&S.catMode.type==="mix"?S.catMode.w:{});if(!catList().some(([c])=>(w[c]||"some")!=="none")){toast("Pick at least one category");return}
     S.catMode={type:"mix",w:{...w}};S.catDraft=null;S.decks.Together=[];S.cur=null;toast("Mix saved");go("home");return}
   if(act==="catReset"){S.catMode=null;S.catDraft=null;S.decks.Together=[];S.cur=null;S.menu=false;toast("Back to all categories");go("home");return}
-  if(act==="partyOn"){S.party=true;S.partyDeck=partyDeck();S.menu=false;go("home");return}
+  if(act==="partyOn"){S.party=true;S.partyDeck=partyDeck();S.menu=false;go("home");
+    // Pick up the latest Party tags and any new questions from the Sheet.
+    if(typeof api==="function"&&typeof ourKey==="function"&&ourKey())api("ourLoad").then(r=>{const b=(r&&r.bank)||[];if(!b.length)return;
+      b.forEach(nq=>{const q=Q(nq.id);if(q)q.party=!!nq.party;else S.qs.push(nq)});if(S.party){S.partyDeck=partyDeck();save();render()}}).catch(()=>{});return}
   if(act==="partyOff"){S.party=false;S.menu=false;go("home");return}
   if(act==="menu"){if(S.tut&&!tutOn("t8","t8m")){toast("Hang on, the tutorial will get to that");return}S.menu=!S.menu;
     if(tutOn("t8")&&S.menu)S.tut.step="t8m";else if(tutOn("t8m")&&!S.menu)S.tut.step="t8";save();render();return}
