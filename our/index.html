@@ -592,6 +592,9 @@ html,body{background:#202627}
 .swipe,.swipe.eachcard,.swipe.open,.phone .qcard.deck{height:min(380px,calc(100dvh - 236px))!important;min-height:0!important;width:min(300px,82%,calc((100dvh - 236px)*.79))!important}
 @media(max-height:700px){#app .scr{padding:14px 18px 10px;gap:12px}.swipe,.phone .qcard.deck{padding:20px!important}.swipe.open{gap:8px}}
 @media(max-height:620px){.swipe h1{font-size:min(1em,22px)}.swipe.open .popt{min-height:30px}.swipe .fld.inl input{min-height:30px}}
+/* v30: size to the visible window (Android can report a taller 100dvh) */
+@media(max-width:480px){.phone{height:var(--apph,100dvh)!important}}
+.swipe,.swipe.eachcard,.swipe.open,.phone .qcard.deck{height:min(380px,calc(var(--apph,100dvh) - 236px))!important;width:min(300px,82%,calc((var(--apph,100dvh) - 236px)*.79))!important}
 </style>
 
 <div class="demo">
@@ -602,7 +605,7 @@ html,body{background:#202627}
 </div>
 <div class="phone" id="phone"><div id="app" style="display:flex;flex-direction:column;flex:1;min-height:0"></div><div class="toast" id="toast"></div></div>
 
-<script>
+<script>(function(){const f=()=>{const h=Math.round(Math.min(window.innerHeight,(window.visualViewport&&window.visualViewport.height)||1e9));document.documentElement.style.setProperty("--apph",h+"px")};f();addEventListener("resize",f);if(window.visualViewport)visualViewport.addEventListener("resize",f);addEventListener("orientationchange",()=>setTimeout(f,300))})();</script><script>
 {
 const DAY=864e5,NOW=Date.now();
 let BANK=[]; // Loaded from the private Sheet through Desire Path's Apps Script.
@@ -679,8 +682,11 @@ function gate(kind,msg){
     loading:["Shuffling the deck...",""],error:["Couldn't load the questions.",(msg?msg+". ":"")+"Check your connection, then try again."]}[kind];
   $("#app").innerHTML=`<div class="scr gate"><div class="gatebox" role="status"><img src="logo-light.svg" alt="OUR"><p class="g1">${esc(t[0])}</p>${t[1]?`<p class="g2">${esc(t[1])}</p>`:""}${kind==="error"?`<button class="btn" data-act="retryBoot">Try again</button>`:""}${kind==="nokey"?`<a class="btn" href="../">Open Desire Path</a>`:""}</div></div>`}
 function fetchFresh(keepBackup){gate("loading");return api("ourLoad").then(r=>{BANK=(r&&r.bank)||[];if(BANK.length<10)throw new Error("No questions found");
-  S=seed();if(keepBackup)restore(r.backup);lastSig=keepBackup?sig():null;save();render()}).catch(e=>gate("error",e&&e.message))}
-function boot(){if(!ourKey()){gate("nokey");return}if(HAVE_LOCAL){lastSig=null;render();return}fetchFresh(true)}
+  S=seed();S.tutStamp=TUT_STAMP;if(keepBackup)restore(r.backup);lastSig=keepBackup?sig():null;save();render()}).catch(e=>gate("error",e&&e.message))}
+// Testing aid: each update restarts the tutorial once. Set TUT_STAMP to "" to turn it off.
+const TUT_STAMP="stamp-1798687104";
+function tutStamp(){if(!TUT_STAMP||S.tutStamp===TUT_STAMP)return;S.tutStamp=TUT_STAMP;S.tut={step:"intro"};S.mode="person";S.me="Sarah";S.cur=null;S.draft={};S.menu=false;S.view="home";save()}
+function boot(){if(!ourKey()){gate("nokey");return}if(HAVE_LOCAL){lastSig=null;tutStamp();render();return}fetchFresh(true)}
 S=load();
 const pro=n=>["them","their"];
 const personal=(t,n)=>{let a=0,b=0;return t.replace(/\bme\b/g,()=>a++?pro(n)[0]:n).replace(/\bmy\b/g,()=>b++?pro(n)[1]:n+"'s")};
