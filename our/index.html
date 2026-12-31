@@ -595,6 +595,9 @@ html,body{background:#202627}
 /* v30: size to the visible window (Android can report a taller 100dvh) */
 @media(max-width:480px){.phone{height:var(--apph,100dvh)!important}}
 .swipe,.swipe.eachcard,.swipe.open,.phone .qcard.deck{height:min(380px,calc(var(--apph,100dvh) - 236px))!important;width:min(300px,82%,calc((var(--apph,100dvh) - 236px)*.79))!important}
+/* party mode */
+.partytag{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#1d1712;background:rgba(255,255,255,.85);padding:6px 12px;border-radius:99px}
+.partyexit{align-self:center;border:0;background:rgba(255,255,255,.92);color:#1d1712;border-radius:99px;padding:10px 22px;min-height:44px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.15)}
 </style>
 
 <div class="demo">
@@ -684,7 +687,7 @@ function gate(kind,msg){
 function fetchFresh(keepBackup){gate("loading");return api("ourLoad").then(r=>{BANK=(r&&r.bank)||[];if(BANK.length<10)throw new Error("No questions found");
   S=seed();S.tutStamp=TUT_STAMP;if(keepBackup)restore(r.backup);lastSig=keepBackup?sig():null;save();render()}).catch(e=>gate("error",e&&e.message))}
 // Testing aid: each update restarts the tutorial once. Set TUT_STAMP to "" to turn it off.
-const TUT_STAMP="stamp-1798687104";
+const TUT_STAMP="stamp-1798687455";
 function tutStamp(){if(!TUT_STAMP||S.tutStamp===TUT_STAMP)return;S.tutStamp=TUT_STAMP;S.tut={step:"intro"};S.mode="person";S.me="Sarah";S.cur=null;S.draft={};S.menu=false;S.view="home";save()}
 function boot(){if(!ourKey()){gate("nokey");return}if(HAVE_LOCAL){lastSig=null;tutStamp();render();return}fetchFresh(true)}
 S=load();
@@ -781,6 +784,7 @@ const I={
  gear:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
  eye:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
  cats:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+ party:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l5-14 9 9z"/><path d="M14 4l1 2M19 6l-2 1M20 11l-2-.5M11 3v2"/></svg>',
  stats:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg>'
 };
 const backBtn=(to="home")=>`<button class="back" data-go="${to}" aria-label="Back">${I.back}</button>`;
@@ -791,7 +795,21 @@ const nav=()=>"";
 const fmtVal=(q,a)=>q.type==="Action"?(a.comment||"Done"):q.type==="Scale 1-10"?a.value+" out of 10":a.value;
 
 function waitingOn(p){const m=S.A.filter(a=>a.who===p&&a.mode==="remote"&&!a.respondsTo).sort((a,b)=>b.ts-a.ts)[0];if(!m||S.A.some(x=>x.respondsTo===m.id))return null;return m}
+// ---------- Party mode: just surfaces questions, nothing is saved ----------
+const PARTY_W={"Silly":6,"Getting to know you":1,"Who's more likely":.6,"Spicy":.4};
+const PERSONAL=/\b(me|my|mine|I|I'm|I'd|I've|I'll|we|we're|we'd|we've|our|us)\b/;
+function partyDeck(){const g={};S.qs.forEach(q=>{if(q.tut||q.del||!PARTY_W[q.cat]||PERSONAL.test(q.q)||S.hidden.Together.includes(q.id))return;(g[q.cat]=g[q.cat]||[]).push(q.id)});
+  Object.values(g).forEach(shuf);const out=[];
+  for(;;){const live=Object.keys(g).filter(c=>g[c].length);if(!live.length)break;const ws=live.map(c=>PARTY_W[c]),tot=ws.reduce((a,b)=>a+b,0);
+    let r=Math.random()*tot,i=0;while(r>ws[i]){r-=ws[i];i++}out.push(g[live[i]].pop())}
+  return out}
+function vParty(){
+  if(!S.partyDeck||!S.partyDeck.length)S.partyDeck=partyDeck();
+  const q=Q(S.partyDeck[0]);if(!q){S.party=false;return vHome()}
+  return`<div class="scr"><div class="top">${menuBtn()}<span class="partytag">Party mode</span></div><div class="stage"><div class="swipe" id="sw" data-k="p-${q.id}" tabindex="0" aria-label="${esc(q.q)} Swipe either way for the next question."><span class="stamp l" id="stL"></span><span class="stamp r" id="stR"></span><div></div><h1 style="font-size:${fs(q.q)}px">${esc(q.q)}</h1><div class="ends talk"><span>${I.l}</span><span>${I.r}</span></div></div></div><button class="partyexit" data-act="partyOff">Exit party mode</button></div>`;
+}
 function vHome(){
+  if(S.party)return vParty();
   if(S.mode==="person")return vPerson();
   if(tutOn("t5"))return`<div class="scr">${homeTop()}<div class="stage"></div></div>`;
   if(tutOn("t6")){if(!S.cur||S.cur.qid!=="T02"||S.cur.done){S.cur={qid:"T02",from:null};S.draft={}}return vCard(true)}
@@ -805,7 +823,7 @@ function vWait(w){const q=Q(w.qid),o=other(S.me);
   return`<div class="scr">${homeTop()}<div class="stage"><div class="ghostcard"></div><div class="qcard deck waitcard" role="status"><div class="hg" aria-hidden="true">${I.hour}</div><h1 style="font-size:${Math.min(fs(q?q.q:""),24)}px">${esc(q?q.q:"")}</h1><p>Come back later to see what ${o} said.</p></div></div></div>`+nav();
 }
 const flipBtn=q=>{const l=(q.ip||"each")==="together"?"Answer separately instead":"Answer together instead";return`<button class="ib" data-act="flipIp" aria-label="${l}" title="${l}" style="opacity:.6"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21v-7M12 14 6 6M12 14l6-8M6 6v4M6 6h4M18 6v4M18 6h-4"/></svg></button>`};
-const menuBtn=()=>`<div class="mwrap"><button class="brand menubtn" data-act="menu" aria-expanded="${!!S.menu}" aria-haspopup="true" aria-label="OUR menu"><img class="lg dk" src="logo.svg" alt=""><img class="lg lt" src="logo-light.svg" alt="">${reveals(S.me).length?'<span class="uline" aria-label="New answers"></span>':""}</button>${S.menu?`<div class="menu" role="menu">${[["home","Home",I.home],["history","History",I.clock],["stats","Stats",I.stats],["add","Add a question",I.plus]].concat(S.mode==="person"?[["cats","Categories",I.cats]]:[]).concat([["settings","Settings",I.gear]]).map(([v,l,i])=>`<button role="menuitem" data-go="${v}" class="${S.view===v?"on":""}">${i}${l}</button>`).join("")}${S.mode==="person"&&S.catMode?`<button role="menuitem" data-act="catReset">${I.skip}Reset to default</button>`:""}</div>`:""}</div>`;
+const menuBtn=()=>`<div class="mwrap"><button class="brand menubtn" data-act="menu" aria-expanded="${!!S.menu}" aria-haspopup="true" aria-label="OUR menu"><img class="lg dk" src="logo.svg" alt=""><img class="lg lt" src="logo-light.svg" alt="">${reveals(S.me).length?'<span class="uline" aria-label="New answers"></span>':""}</button>${S.menu?`<div class="menu" role="menu">${[["home","Home",I.home],["history","History",I.clock],["stats","Stats",I.stats],["add","Add a question",I.plus]].concat(S.mode==="person"?[["cats","Categories",I.cats]]:[]).concat([["settings","Settings",I.gear]]).map(([v,l,i])=>`<button role="menuitem" data-go="${v}" class="${S.view===v?"on":""}">${i}${l}</button>`).join("")}${S.mode==="person"&&S.catMode&&!S.party?`<button role="menuitem" data-act="catReset">${I.skip}Reset to default</button>`:""}<button role="menuitem" data-act="${S.party?"partyOff":"partyOn"}">${I.party}${S.party?"Exit party mode":"Party mode"}</button></div>`:""}</div>`;
 const menuTop=()=>`<div class="top">${menuBtn()}</div>`;
 const homeTop=()=>`<div class="top">${menuBtn()}${S.swing?`<div class="modepop" role="status">${S.mode==="person"?"In person":"Remote"}</div>`:""}${modeSeg()}</div>`;
 function inputFor(q,d,key){
@@ -1059,20 +1077,21 @@ function coach(){
 }
 let lastKey=null;
 function render(){
-  document.documentElement.classList.toggle("wood",S.mode==="remote");
+  document.documentElement.classList.toggle("wood",S.mode==="remote"||!!S.party);
   const ip=S.mode==="person";document.getElementById("vlabel").hidden=ip;document.getElementById("who").hidden=ip;
   const ml=document.getElementById("modelabel");if(ml)ml.textContent=S.mode==="person"?"In person, one shared phone":"Remote";
   document.querySelectorAll("#who button").forEach(b=>b.classList.toggle("on",b.dataset.me===S.me));
   if(["card","comment","reveal","histDetail"].includes(S.view)&&!(S.cur&&Q(S.cur.qid)))S.view="home";
   $("#app").innerHTML=(VIEWS[S.view]||vHome)();
   if(["history","histDetail","stats","add","settings","bank","cats"].includes(S.view)){const sc=$("#app .scr");if(sc){sc.classList.add("sheet");if(S.view!=="bank")sc.insertAdjacentHTML("afterbegin",menuTop())}}
-  {const card=$("#sw")||$(".waitcard"),key=card?S.mode+"|"+(S.cur&&S.cur.qid)+"|"+(card.id||"w"):null;
+  {const card=$("#sw")||$(".waitcard"),key=card?S.mode+"|"+(card.dataset.k||(S.cur&&S.cur.qid))+"|"+(card.id||"w"):null;
    if(card&&S.view==="home"&&lastKey!==null&&key!==lastKey&&!card.classList.contains("flipin")){card.classList.add(S.cur&&S.cur.qid==="T00"?"":"comein");const g=$(".ghostcard");if(g)g.classList.add("comein")}lastKey=key}
   document.querySelectorAll("#app .swipe,#app .qcard.deck").forEach(el=>{if(!el.querySelector(".stitch"))el.insertAdjacentHTML("beforeend",'<svg class="stitch" aria-hidden="true"><rect rx="20" ry="20"/></svg>')});
   coach();
   bindSwipe();
 }
-function pickSwipe(i){if(S.view==="reveal"){if(tutOn("t7r"))S.tut.step="t8";nextCard();return}
+function pickSwipe(i){if(S.party&&S.view==="home"){S.partyDeck.shift();save();render();return}
+if(S.view==="reveal"){if(tutOn("t7r"))S.tut.step="t8";nextCard();return}
 const q=Q(S.cur.qid),d=S.draft;
   if(S.mode==="person"){
     const push=(who,value,comment)=>S.A.push({id:uid(),qid:q.id,who,value,comment:(comment||"").trim(),ts:Date.now(),mode:"person"});
@@ -1144,6 +1163,8 @@ document.addEventListener("click",e=>{
   if(act==="catSave"){const w=S.catDraft||(S.catMode&&S.catMode.type==="mix"?S.catMode.w:{});if(!catList().some(([c])=>(w[c]||"some")!=="none")){toast("Pick at least one category");return}
     S.catMode={type:"mix",w:{...w}};S.catDraft=null;S.decks.Together=[];S.cur=null;toast("Mix saved");go("home");return}
   if(act==="catReset"){S.catMode=null;S.catDraft=null;S.decks.Together=[];S.cur=null;S.menu=false;toast("Back to all categories");go("home");return}
+  if(act==="partyOn"){S.party=true;S.partyDeck=partyDeck();S.menu=false;go("home");return}
+  if(act==="partyOff"){S.party=false;S.menu=false;go("home");return}
   if(act==="menu"){if(S.tut&&!tutOn("t8","t8m")){toast("Hang on, the tutorial will get to that");return}S.menu=!S.menu;
     if(tutOn("t8")&&S.menu)S.tut.step="t8m";else if(tutOn("t8m")&&!S.menu)S.tut.step="t8";save();render();return}
   if(act==="coachOk"){
