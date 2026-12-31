@@ -566,6 +566,15 @@ html,body{background:#202627}
 .wood .iconrow .ib{color:rgba(35,28,22,.55)}
 #phone.spot-icons .iconrow .ib{color:#1d1712!important}
 .coach.mid::after{display:none}
+/* v27: reveal card */
+.revdeck .deckin{gap:12px}
+.revq{font-size:17px!important;line-height:1.3;margin:0}
+.revcard .rl{color:#8a8580;font-weight:500}
+.rbefore{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#d8d1c7}
+.rbefore .rbh{font-size:12px;font-weight:600;letter-spacing:.02em;color:#a9a197}
+.rbefore .rbi{display:flex;justify-content:space-between;gap:10px}
+.rbefore .rbi span{color:#8d877f;white-space:nowrap}
+.revnext{margin-top:10px;font-size:13px;align-items:center}
 </style>
 
 <div class="demo">
@@ -816,17 +825,23 @@ function beforeList(q,who,skip){
 function revBody(q,ma,oa){
   if(!(ma&&oa&&(isSw(q)||q.type==="Multi choice")))return(ma?ansCard(q,ma):"")+(oa?ansCard(q,oa):"");
   const b=v=>`<b style="color:${PC[v]||"inherit"}">${esc(v)}</b>`,same=String(ma.value)===String(oa.value);
-  const head=same?`You both picked ${b(ma.value)}`:`You picked ${b(ma.value)}. ${esc(oa.who)} picked ${b(oa.value)}.`;
+  const g=t=>`<span class="rl">${t}</span>`,head=same?`${g("You both picked")} ${b(ma.value)}`:`${g("You picked")} ${b(ma.value)}. ${g(esc(oa.who)+" picked")} ${b(oa.value)}.`;
   const cms=[ma,oa].filter(a=>a.comment).map(a=>`<div class="cmrow"><b style="color:${PC[a.who]}">${esc(a.who)}</b><span>${esc(a.comment)}</span></div>`).join("");
   return`<div class="revcard"><div class="revhead">${head}</div>${cms}<div class="t">${ago(Math.max(ma.ts,oa.ts))}</div></div>`;
+}
+function revBefore(q,who,skip){
+  const all=S.A.filter(a=>a.qid===q.id&&a.who===who).sort((a,b)=>b.ts-a.ts);if(all.length<2)return"";
+  const cur=String(all[0].value),seen=new Set([cur]),old=[];
+  all.slice(1).forEach(a=>{const v=String(a.value);if(!seen.has(v)){seen.add(v);old.push(a)}});
+  if(!old.length)return"";
+  return`<div class="rbefore"><div class="rbh">${who===S.me?"You used to say":esc(who)+" used to say"}</div>${old.map(a=>`<div class="rbi"><b>${esc(fmtVal(q,a))}</b><span>${ago(a.ts)}</span></div>`).join("")}</div>`;
 }
 function vReveal(){
   const q=Q(S.cur.qid),p=S.me,o=other(p);
   const ma=latest(q.id,p),oa=latest(q.id,o);
-  return`<div class="scr">${topBar("")}<div class="stage"><div class="qcard deck" id="sw"><div class="deckin"><div style="display:flex;flex-direction:column;gap:6px"><div class="small">You both answered</div><h1 style="font-size:${Math.min(fs(q.q),24)}px">${esc(q.q)}</h1></div>
-  ${revBody(q,ma,oa)}</div></div></div>
-  ${ma?beforeList(q,p,ma.id):""}${oa?beforeList(q,o,oa.id):""}
-  <div class="spacer"></div><button class="btn" data-act="random">Next question</button></div>`;
+  return`<div class="scr">${topBar("")}<div class="stage"><div class="qcard deck revdeck" id="sw" tabindex="0" aria-label="Swipe for the next question"><div class="deckin"><h1 class="revq">${esc(q.q)}</h1>
+  ${revBody(q,ma,oa)}${ma?revBefore(q,p,ma.id):""}${oa?revBefore(q,o,oa.id):""}</div>
+  <div class="ends talk revnext"><span>${I.l}</span><span>Swipe for the next question</span><span>${I.r}</span></div></div></div></div>`;
 }
 const TC={Alistair:"#e3a24f",Sarah:"#8fc3c7"},FC={Alistair:"#a35f06",Sarah:"#1e3b3e"},LR=["Alistair","Sarah"];
 let welReady=false,welAnim=false,welT=null;
@@ -975,7 +990,7 @@ const COACH={t0:["#sw","",0,0,1],
  t3:[".iconrow","Use these to skip a card for now, or block it so it never comes back.","Got it",250,1],
  t4:[".modebtn","<b>Change mode</b><br>Tap the remote to switch between in person and remote.",0,0,1],
  t5:[".stage","<b>Remote</b> mode is for when we're apart. You'll get a link for this later.","Got it",0,1,"center"],
- t7:[".waitcard .hg","You can answer one question at a time, then wait for the other person to answer.","See Sarah's answer",400,1],
+ t7:[".waitcard","You can answer one question at a time, then wait for the other person to answer.","See Sarah's answer",400,1,"attach"],
  t8:[".menubtn","Tap OUR for more options.",0,1000,1],
  t8m:[".menu","Here's everything else: your history, stats, adding your own questions and settings.","Got it",300,0,"below"]};
 function coach(){
