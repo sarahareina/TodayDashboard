@@ -694,7 +694,8 @@ function nextDeck(p){
   let d=S.decks[p];
   const ok=id=>{const q=Q(id);return q&&!hid(p,id)};
   d=d.filter(ok);
-  if(!d.length){d=S.qs.filter(q=>!hid(p,q.id)).map(q=>q.id);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}}
+  if(!d.length){d=S.qs.filter(q=>!hid(p,q.id)).map(q=>q.id);for(let i=d.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[d[i],d[j]]=[d[j],d[i]]}
+    if(!(S.dealt&&S.dealt[p])){S.dealt=Object.assign({},S.dealt,{[p]:true});const sil=d.filter(id=>{const q=Q(id);return q&&q.cat==="Silly"}).slice(0,15);d=sil.concat(d.filter(id=>!sil.includes(id)))}}
   S.decks[p]=d;return d[0];
 }
 function ensureCur(){
