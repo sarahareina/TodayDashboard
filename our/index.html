@@ -619,7 +619,7 @@ html,body{background:#202627}
 </div>
 <div class="phone" id="phone"><div id="app" style="display:flex;flex-direction:column;flex:1;min-height:0"></div><div class="toast" id="toast"></div></div>
 
-<script>(function(){const f=()=>{const h=Math.round(Math.min(window.innerHeight,(window.visualViewport&&window.visualViewport.height)||1e9));document.documentElement.style.setProperty("--apph",h+"px")};f();addEventListener("resize",f);if(window.visualViewport)visualViewport.addEventListener("resize",f);addEventListener("orientationchange",()=>setTimeout(f,300))})();</script><script>
+<script>(function(){const typing=()=>{const a=document.activeElement;return a&&(a.tagName==="TEXTAREA"||(a.tagName==="INPUT"&&a.type!=="range"))};const f=()=>{if(typing()&&document.documentElement.style.getPropertyValue("--apph"))return;const h=Math.round(Math.min(window.innerHeight,(window.visualViewport&&window.visualViewport.height)||1e9));document.documentElement.style.setProperty("--apph",h+"px")};f();addEventListener("resize",f);if(window.visualViewport)visualViewport.addEventListener("resize",f);addEventListener("orientationchange",()=>setTimeout(f,300));addEventListener("focusout",()=>setTimeout(f,350))})();</script><script>
 {
 const DAY=864e5,NOW=Date.now();
 let BANK=[]; // Loaded from the private Sheet through Desire Path's Apps Script.
@@ -759,6 +759,7 @@ function ensureCur(){
 function nextCard(){S.cur=null;S.draft={};go("home")}
 function consume(how){
   const p=S.mode==="person"?"Together":S.me,id=S.cur&&S.cur.qid;if(!id)return;
+  if(S.mode==="person"&&!S.party){if(how==="done"&&!S.tut){const now=Date.now();S.lastDone={qid:id,ids:S.A.filter(a=>a.qid===id&&a.mode==="person"&&now-a.ts<5000).map(a=>a.id),draft:{...S.draft}}}else S.lastDone=null}
   const d=S.decks[p].filter(x=>x!==id);
   if(how==="later"){const pos=Math.min(d.length,10+Math.floor(Math.random()*6));d.splice(pos,0,id)}
   if(how==="skip")d.push(id);
@@ -933,7 +934,7 @@ function vPerson(){
   else if(each)body=`${d.cm?small:big(22)}<div class="picks">${LR.map(w=>`<div class="pcol" role="group" aria-label="${w}'s pick"><div class="pn" style="color:${TC[w]}">${w}</div>${optsOf(q).map(o=>`<button class="popt${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]}" data-ppick="${w}" data-val="${esc(o)}" aria-pressed="${d["v_"+w]===o}">${esc(o)}</button>`).join("")}${XOPT(q).length?`<div class="xrow">${XOPT(q).map(o=>`<button class="popt sm${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]}" data-ppick="${w}" data-val="${o}" aria-pressed="${d["v_"+w]===o}">${o}</button>`).join("")}</div>`:""}</div>`).join("")}</div>${d.cm?`<div class="tans">${LR.map(w=>inl(w,"c")).join("")}</div>`:""}${arrowsL}`;
   else body=`${d.cm?small:`<div></div>${big(99)}`}${d.cm?`<div class="fld"><label class="pn" for="c_both" style="color:#e8c9b5">Comment</label><textarea id="c_both" data-txt="c" rows="2">${esc(d.c||"")}</textarea></div>`:""}${xRow(q)}<div class="ends"><span style="color:${cL}">${I.l}${esc(L)}</span>${link}<span style="color:${cR}">${esc(R)}${I.r}</span></div>`;
   const lab=front?"Swipe to flip the card.":talk?"Type a quick answer each if you like, then swipe to go on.":each?"Tap a pick for each of you.":`Swipe left for ${L}, right for ${R}.`;
-  const icons=`<div class="iconrow"><button class="ib" data-act="pSkip" aria-label="Skip for now" title="Skip for now">${I.skip}</button><button class="ib" data-act="pHide" aria-label="Don't show again" title="Don't show again">${I.block}</button></div>`;
+  const icons=`<div class="iconrow">${S.lastDone&&!S.tut&&Q(S.lastDone.qid)?`<button class="ib" data-act="pBack" aria-label="Back to the last question" title="Back to the last question"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>`:""}<button class="ib" data-act="pSkip" aria-label="Skip for now" title="Skip for now">${I.skip}</button><button class="ib" data-act="pHide" aria-label="Don't show again" title="Don't show again">${I.block}</button></div>`;
   const open=!front&&(talk||d.cm);
   return`<div class="scr">${homeTop()}<div class="stage"><div class="ghostcard"></div><div class="swipe${!front&&!tog?" eachcard":""}${open?" open":""}${jf?" flipin":""}${wel&&welAnim?(welAnim=false," flipwel"):""}" id="sw" tabindex="0" ${front&&!wel?'data-flip="1"':""} aria-label="${esc(wel?"Welcome to the tutorial. Swipe to get started.":q.q+" "+lab)}"><span class="stamp l" id="stL" style="color:${cL};border-color:${cL}">${wel?"":esc(L)}</span><span class="stamp r" id="stR" style="color:${cR};border-color:${cR}">${wel?"":esc(R)}</span>${body}</div></div>${icons}</div>`;
 }
@@ -1162,6 +1163,10 @@ document.addEventListener("click",e=>{
   if(ds.catlvl){const w=S.catDraft||(S.catMode&&S.catMode.type==="mix"?{...S.catMode.w}:{});w[ds.cat]=ds.catlvl;S.catDraft=w;render();return}
   if(ds.ppick){S.draft["v_"+ds.ppick]=ds.val;save();render();const id=S.cur.qid;clearTimeout(window.__auto);
     if(S.draft.v_Sarah&&S.draft.v_Alistair&&!S.draft.cm&&!S.tut)window.__auto=setTimeout(()=>{const d=S.draft;if(S.mode==="person"&&S.cur&&S.cur.qid===id&&!d.cm&&d.v_Sarah&&d.v_Alistair)savePicks()},1100);return}
+  if(ds.act==="pBack"&&S.lastDone){const L=S.lastDone;S.lastDone=null;clearTimeout(window.__auto);
+    S.A=S.A.filter(a=>!L.ids.includes(a.id));
+    const dk=S.decks.Together.filter(x=>x!==L.qid);if(S.cur&&S.cur.qid&&S.cur.qid!==L.qid){const c=S.cur.qid;const i=dk.indexOf(c);if(i>=0)dk.splice(i,1);dk.unshift(c)}S.decks.Together=dk;
+    S.cur={qid:L.qid,from:null};S.draft={...L.draft,flipped:true};S.draft.justFlipped=false;save();render();return}
   if(ds.xpick){const q=Q(S.cur.qid),d=S.draft;
     if(S.mode==="person"){S.A.push({id:uid(),qid:q.id,who:"Together",value:ds.xpick,comment:(d.c||"").trim(),ts:Date.now(),mode:"person"});consume("done");S.cur=null;S.draft={};go("home");return}
     d.v=ds.xpick;d.flipped=true;d.justFlipped=true;save();render();return}
