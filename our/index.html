@@ -609,6 +609,8 @@ html,body{background:#202627}
 .swipe>.xrow{display:flex;justify-content:center;gap:10px;margin-bottom:6px}
 .xopt{min-height:34px;padding:4px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);color:#efe7dc;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
 .xopt:focus-visible{outline:2px solid #fff;outline-offset:2px}
+/* v35: clearer picked state */
+.popt.on{background:var(--pt)!important;border-color:var(--pt)!important;color:#1b1f20!important;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
 </style>
 
 <div class="demo">
@@ -931,7 +933,7 @@ function vPerson(){
   if(wel)body=`<div class="welsmall">Tutorial</div><h1 style="font-size:34px">Swipe this card</h1><div></div>`;
   else if(front)body=`<div></div>${big(99)}<div></div>`;
   else if(talk)body=`${small}<div class="tans talkans">${LR.map(w=>box(w,"v","Quick answer",2)).join("")}</div>${arrows}`;
-  else if(each)body=`${d.cm?small:big(22)}<div class="picks">${LR.map(w=>`<div class="pcol" role="group" aria-label="${w}'s pick"><div class="pn" style="color:${TC[w]}">${w}</div>${optsOf(q).map(o=>`<button class="popt${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]}" data-ppick="${w}" data-val="${esc(o)}" aria-pressed="${d["v_"+w]===o}">${esc(o)}</button>`).join("")}${XOPT(q).length?`<div class="xrow">${XOPT(q).map(o=>`<button class="popt sm${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]}" data-ppick="${w}" data-val="${o}" aria-pressed="${d["v_"+w]===o}">${o}</button>`).join("")}</div>`:""}</div>`).join("")}</div>${d.cm?`<div class="tans">${LR.map(w=>inl(w,"c")).join("")}</div>`:""}${arrowsL}`;
+  else if(each)body=`${d.cm?small:big(22)}<div class="picks">${LR.map(w=>`<div class="pcol" role="group" aria-label="${w}'s pick"><div class="pn" style="color:${TC[w]}">${w}</div>${optsOf(q).map(o=>`<button class="popt${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]};--pt:${TC[w]}" data-ppick="${w}" data-val="${esc(o)}" aria-pressed="${d["v_"+w]===o}">${esc(o)}</button>`).join("")}${XOPT(q).length?`<div class="xrow">${XOPT(q).map(o=>`<button class="popt sm${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]};--pt:${TC[w]}" data-ppick="${w}" data-val="${o}" aria-pressed="${d["v_"+w]===o}">${o}</button>`).join("")}</div>`:""}</div>`).join("")}</div>${d.cm?`<div class="tans">${LR.map(w=>inl(w,"c")).join("")}</div>`:""}${arrowsL}`;
   else body=`${d.cm?small:`<div></div>${big(99)}`}${d.cm?`<div class="fld"><label class="pn" for="c_both" style="color:#e8c9b5">Comment</label><textarea id="c_both" data-txt="c" rows="2">${esc(d.c||"")}</textarea></div>`:""}${xRow(q)}<div class="ends"><span style="color:${cL}">${I.l}${esc(L)}</span>${link}<span style="color:${cR}">${esc(R)}${I.r}</span></div>`;
   const lab=front?"Swipe to flip the card.":talk?"Type a quick answer each if you like, then swipe to go on.":each?"Tap a pick for each of you.":`Swipe left for ${L}, right for ${R}.`;
   const icons=`<div class="iconrow">${S.lastDone&&!S.tut&&Q(S.lastDone.qid)?`<button class="ib" data-act="pBack" aria-label="Back to the last question" title="Back to the last question"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>`:""}<button class="ib" data-act="pSkip" aria-label="Skip for now" title="Skip for now">${I.skip}</button><button class="ib" data-act="pHide" aria-label="Don't show again" title="Don't show again">${I.block}</button></div>`;
@@ -1135,14 +1137,14 @@ document.addEventListener("input",e=>{const ds=e.target.dataset||{};
   if(ds.search){S.hq=e.target.value;$("#hlist").innerHTML=histList();return}
   if(ds.bsearch){S.bq=e.target.value;S.bedit=null;S.bdel=null;$("#blist").innerHTML=bankRows();return}
   if(ds.btxt){S.bedit.text=e.target.value;return}
-  const rk=ds.range,k=ds.txt;if(!k&&!rk)return;
+  const rk=ds.range,k=ds.txt;if(!k&&!rk)return;if(!e.target.isConnected)return;
   if(rk){S.draft[rk]=e.target.value;e.target.classList.remove("untouched");const sv=document.getElementById("sv_"+rk);if(sv){sv.textContent=e.target.value;sv.classList.remove("idle")}}
   if(k)S.draft[k]=e.target.value;
   {const btn=document.querySelector('[data-act="saveCard"],[data-act="personSave"]');if(btn){
     if(btn.dataset.act==="saveCard")btn.disabled=!(S.draft.v&&String(S.draft.v).trim());
     else btn.disabled=!["Sarah","Alistair","Together"].some(w=>S.sel[w]&&S.draft["v_"+w]&&String(S.draft["v_"+w]).trim());}}
   save()});
-document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.bcat){S.bcat=e.target.value;S.bedit=null;S.bdel=null;S.bmore=false;render();return}const k=e.target.dataset&&e.target.dataset.txt;if(k){S.draft[k]=e.target.value;save()}});
+document.addEventListener("change",e=>{if(e.target.dataset&&e.target.dataset.bcat){S.bcat=e.target.value;S.bedit=null;S.bdel=null;S.bmore=false;render();return}const k=e.target.dataset&&e.target.dataset.txt;if(k&&e.target.isConnected){S.draft[k]=e.target.value;save()}});
 document.addEventListener("click",e=>{
   if(S.menu&&!e.target.closest(".mwrap")&&!e.target.closest(".coach")){S.menu=false;if(tutOn("t8m"))S.tut.step="t8";render();return}
   const b=e.target.closest("button");if(!b)return;const ds=b.dataset;
