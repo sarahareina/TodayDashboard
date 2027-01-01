@@ -602,6 +602,13 @@ html,body{background:#202627}
 :root.partymode .phone{background:url("party-bg.jpg") center/cover no-repeat,#f7c4e6!important}
 .partymode .menubtn .lt{display:none!important}.partymode .menubtn .dk{display:block!important}
 .wood .iconrow .ib{color:rgba(243,239,232,.75)}
+/* v33: Both / Neither */
+.pcol .xrow{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.popt.sm{min-height:34px;font-size:12px;padding:4px 6px;border-width:1px}
+.swipe.open .popt.sm{min-height:30px}
+.swipe>.xrow{display:flex;justify-content:center;gap:10px;margin-bottom:6px}
+.xopt{min-height:34px;padding:4px 16px;border-radius:999px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.06);color:#efe7dc;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.xopt:focus-visible{outline:2px solid #fff;outline-offset:2px}
 </style>
 
 <div class="demo">
@@ -621,6 +628,8 @@ const SWIPE=["This or that","Would you rather"];
 const isSw=q=>SWIPE.includes(q.type)||q.type==="Yes/no";
 const fs=t=>t.length>150?17:t.length>110?19:t.length>80?21:t.length>55?24:27;
 const optsOf=q=>q.type==="Yes/no"?["No","Yes"]:q.opt;
+const XOPT=q=>SWIPE.includes(q.type)&&!q.tut?["Both","Neither"]:[];
+const xRow=(q,extra="")=>XOPT(q).length?`<div class="xrow">${XOPT(q).map(x=>`<button class="xopt" data-xpick="${x}"${extra}>${x}</button>`).join("")}</div>`:"";
 const other=p=>p==="Sarah"?"Alistair":"Sarah";
 let S,nid=1;
 function seed(){
@@ -691,7 +700,7 @@ function gate(kind,msg){
 function fetchFresh(keepBackup){gate("loading");return api("ourLoad").then(r=>{BANK=(r&&r.bank)||[];if(BANK.length<10)throw new Error("No questions found");
   S=seed();S.tutStamp=TUT_STAMP;if(keepBackup)restore(r.backup);lastSig=keepBackup?sig():null;save();render()}).catch(e=>gate("error",e&&e.message))}
 // Testing aid: each update restarts the tutorial once. Set TUT_STAMP to "" to turn it off.
-const TUT_STAMP="stamp-1798688697";
+const TUT_STAMP="";
 function tutStamp(){if(!TUT_STAMP||S.tutStamp===TUT_STAMP)return;S.tutStamp=TUT_STAMP;S.tut={step:"intro"};S.mode="person";S.me="Sarah";S.cur=null;S.draft={};S.menu=false;S.view="home";save()}
 function boot(){if(!ourKey()){gate("nokey");return}if(HAVE_LOCAL){lastSig=null;tutStamp();render();return}fetchFresh(true)}
 S=load();
@@ -852,7 +861,7 @@ function vCard(home){
   const arrows=(mid="")=>`<div class="ends talk"><span>${I.l}</span>${mid}<span>${I.r}</span></div>`;
   const cmF=(rows)=>`<div class="fld"><label class="pn" for="rc">Comment</label><textarea id="rc" data-txt="c" rows="${rows}">${esc(d.c||"")}</textarea></div>`;
   let body;
-  if(front)body=`<div></div><h1 style="font-size:${fs(q.q)}px">${esc(q.q)}</h1>${sw?`<div class="ends"><span style="color:${cL}">${I.l}${esc(L)}</span><span style="color:${cR}">${esc(R)}${I.r}</span></div>`:arrows()}`;
+  if(front)body=`<div></div><h1 style="font-size:${fs(q.q)}px">${esc(q.q)}</h1>${sw?`${xRow(q)}<div class="ends"><span style="color:${cL}">${I.l}${esc(L)}</span><span style="color:${cR}">${esc(R)}${I.r}</span></div>`:arrows()}`;
   else if(sw)body=`<div class="qsmall">${esc(q.q)}</div><div class="picked">You picked <b style="color:${TC[d.v]||"#fff"}">${esc(d.v)}</b></div>${cmF(3)}${arrows(`<button class="cmlink" data-act="rUndo">Change your answer</button>`)}`;
   else{const open=["Open","Guess"].includes(q.type);
     body=`<div class="qsmall">${esc(q.q)}</div>${open?`<textarea data-txt="v" rows="4" aria-label="Your answer">${esc(d.v||"")}</textarea>`:inputFor(q,d,"v")}${open?"":cmF(2)}${arrows()}`}
@@ -921,8 +930,8 @@ function vPerson(){
   if(wel)body=`<div class="welsmall">Tutorial</div><h1 style="font-size:34px">Swipe this card</h1><div></div>`;
   else if(front)body=`<div></div>${big(99)}<div></div>`;
   else if(talk)body=`${small}<div class="tans talkans">${LR.map(w=>box(w,"v","Quick answer",2)).join("")}</div>${arrows}`;
-  else if(each)body=`${d.cm?small:big(22)}<div class="picks">${LR.map(w=>`<div class="pcol" role="group" aria-label="${w}'s pick"><div class="pn" style="color:${TC[w]}">${w}</div>${optsOf(q).map(o=>`<button class="popt${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]}" data-ppick="${w}" data-val="${esc(o)}" aria-pressed="${d["v_"+w]===o}">${esc(o)}</button>`).join("")}</div>`).join("")}</div>${d.cm?`<div class="tans">${LR.map(w=>inl(w,"c")).join("")}</div>`:""}${arrowsL}`;
-  else body=`${d.cm?small:`<div></div>${big(99)}`}${d.cm?`<div class="fld"><label class="pn" for="c_both" style="color:#e8c9b5">Comment</label><textarea id="c_both" data-txt="c" rows="2">${esc(d.c||"")}</textarea></div>`:""}<div class="ends"><span style="color:${cL}">${I.l}${esc(L)}</span>${link}<span style="color:${cR}">${esc(R)}${I.r}</span></div>`;
+  else if(each)body=`${d.cm?small:big(22)}<div class="picks">${LR.map(w=>`<div class="pcol" role="group" aria-label="${w}'s pick"><div class="pn" style="color:${TC[w]}">${w}</div>${optsOf(q).map(o=>`<button class="popt${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]}" data-ppick="${w}" data-val="${esc(o)}" aria-pressed="${d["v_"+w]===o}">${esc(o)}</button>`).join("")}${XOPT(q).length?`<div class="xrow">${XOPT(q).map(o=>`<button class="popt sm${d["v_"+w]===o?" on":""}" style="--pc:${FC[w]}" data-ppick="${w}" data-val="${o}" aria-pressed="${d["v_"+w]===o}">${o}</button>`).join("")}</div>`:""}</div>`).join("")}</div>${d.cm?`<div class="tans">${LR.map(w=>inl(w,"c")).join("")}</div>`:""}${arrowsL}`;
+  else body=`${d.cm?small:`<div></div>${big(99)}`}${d.cm?`<div class="fld"><label class="pn" for="c_both" style="color:#e8c9b5">Comment</label><textarea id="c_both" data-txt="c" rows="2">${esc(d.c||"")}</textarea></div>`:""}${xRow(q)}<div class="ends"><span style="color:${cL}">${I.l}${esc(L)}</span>${link}<span style="color:${cR}">${esc(R)}${I.r}</span></div>`;
   const lab=front?"Swipe to flip the card.":talk?"Type a quick answer each if you like, then swipe to go on.":each?"Tap a pick for each of you.":`Swipe left for ${L}, right for ${R}.`;
   const icons=`<div class="iconrow"><button class="ib" data-act="pSkip" aria-label="Skip for now" title="Skip for now">${I.skip}</button><button class="ib" data-act="pHide" aria-label="Don't show again" title="Don't show again">${I.block}</button></div>`;
   const open=!front&&(talk||d.cm);
@@ -1153,6 +1162,9 @@ document.addEventListener("click",e=>{
   if(ds.catlvl){const w=S.catDraft||(S.catMode&&S.catMode.type==="mix"?{...S.catMode.w}:{});w[ds.cat]=ds.catlvl;S.catDraft=w;render();return}
   if(ds.ppick){S.draft["v_"+ds.ppick]=ds.val;save();render();const id=S.cur.qid;clearTimeout(window.__auto);
     if(S.draft.v_Sarah&&S.draft.v_Alistair&&!S.draft.cm&&!S.tut)window.__auto=setTimeout(()=>{const d=S.draft;if(S.mode==="person"&&S.cur&&S.cur.qid===id&&!d.cm&&d.v_Sarah&&d.v_Alistair)savePicks()},1100);return}
+  if(ds.xpick){const q=Q(S.cur.qid),d=S.draft;
+    if(S.mode==="person"){S.A.push({id:uid(),qid:q.id,who:"Together",value:ds.xpick,comment:(d.c||"").trim(),ts:Date.now(),mode:"person"});consume("done");S.cur=null;S.draft={};go("home");return}
+    d.v=ds.xpick;d.flipped=true;d.justFlipped=true;save();render();return}
   if(ds.pick){S.draft[ds.pick]=ds.val;render();save();return}
   if(ds.sel){const w=ds.sel;if(w==="Together"){const on=!S.sel.Together;S.sel={Sarah:!on,Alistair:!on,Together:on}}else{S.sel[w]=!S.sel[w];S.sel.Together=false}render();save();return}
   if(ds.aip){S.draft.ip=ds.aip;render();return}
